@@ -311,6 +311,87 @@
   animation: spin 0.9s linear infinite;
 }
 
+.loginCard {
+  max-width: 420px;
+  padding: @space-6;
+  border-radius: @radius-lg;
+  .glass(6%);
+  display: flex;
+  flex-direction: column;
+  gap: @space-4;
+
+  h2 {
+    margin: 0;
+    font-family: @font-display;
+    font-size: 26px;
+    color: @ghost;
+  }
+}
+
+.loginSub {
+  margin: 0;
+  font-size: 14px;
+  color: @text-muted;
+  line-height: 1.5;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  span {
+    font-family: @font-mono;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: @text-subtle;
+  }
+
+  input {
+    padding: 11px 13px;
+    border-radius: @radius-sm;
+    border: 1px solid @border-strong;
+    background: fade(@navy-ink, 80%);
+    color: @ghost;
+    font-family: @font-body;
+    font-size: 15px;
+
+    &:focus {
+      outline: 2px solid @pear;
+      outline-offset: 1px;
+    }
+  }
+}
+
+.loginError {
+  margin: 0;
+  padding: @space-2 @space-3;
+  border-radius: @radius-sm;
+  background: fade(#ff5c5c, 16%);
+  border: 1px solid fade(#ff5c5c, 40%);
+  color: #ff9c9c;
+  font-family: @font-mono;
+  font-size: 12px;
+}
+
+.loginBtn {
+  padding: 12px 18px;
+  border-radius: @radius-pill;
+  border: 0;
+  background: @pear;
+  color: @text-on-pear;
+  font-family: @font-mono;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

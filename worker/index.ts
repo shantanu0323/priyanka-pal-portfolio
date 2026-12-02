@@ -33,6 +33,47 @@ function getExtension(filename: string, mime: string, fallback: string): string 
   return fallback;
 }
 
+const SESSION_COOKIE = "pib_admin_session";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+
+async function signSessionToken(email: string, exp: number, secret: string): Promise<string> {
+  const payload = `${email}|${exp}`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  const sigHex = Array.from(new Uint8Array(sigBuf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return btoa(`${payload}|${sigHex}`);
+}
+
+async function verifySessionCookie(request: Request, env: Env): Promise<string | null> {
+  const secret = env.ADMIN_PASSWORD;
+  if (!secret) return null;
+  const cookieHeader = request.headers.get("cookie");
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
+  if (!match) return null;
+  try {
+    const decoded = atob(decodeURIComponent(match[1]));
+    const parts = decoded.split("|");
+    if (parts.length !== 3) return null;
+    const [email, expStr, sigHex] = parts;
+    const exp = Number(expStr);
+    if (!email || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return null;
+    const expectedToken = await signSessionToken(email, exp, secret);
+    if (atob(expectedToken) !== decoded) return null;
+    return email;
+  } catch {
+    return null;
+  }
+}
+
 function decodeCfAccessCookieEmail(request: Request): string | null {
   const cookieHeader = request.headers.get("cookie");
   if (!cookieHeader) return null;
@@ -62,7 +103,14 @@ function isAllowedEmail(email: string | null, env: Env): string | null {
   return email;
 }
 
-function getAdminEmail(request: Request, env: Env, allowCookieHint = false): string | null {
+async function getAdminEmail(
+  request: Request,
+  env: Env,
+  allowCookieHint = false
+): Promise<string | null> {
+  const sessionEmail = await verifySessionCookie(request, env);
+  if (sessionEmail) return sessionEmail;
+
   const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email")?.trim().toLowerCase();
   const url = new URL(request.url);
   const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
@@ -167,7 +215,8 @@ async function handleGetContent(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const site = url.searchParams.get("site") || "main";
   const includeHidden =
-    url.searchParams.get("includeHidden") === "1" && Boolean(getAdminEmail(request, env, true));
+    url.searchParams.get("includeHidden") === "1" &&
+    Boolean(await getAdminEmail(request, env, true));
 
   const sectionsQuery = includeHidden
     ? env.DB.prepare(
@@ -266,7 +315,7 @@ async function handleAdminApi(
   ctx: ExecutionContext,
   path: string
 ): Promise<Response> {
-  const adminEmail = getAdminEmail(request, env);
+  const adminEmail = await getAdminEmail(request, env);
   if (!adminEmail) {
     return json({ error: "Unauthorized" }, 401);
   }
@@ -690,26 +739,56 @@ const worker = {
       }
 
       if (path === "/api/me" && request.method === "GET") {
-        const email = getAdminEmail(request, env, true);
+        const email = await getAdminEmail(request, env, true);
         return json({ isAdmin: Boolean(email), email }, 200, { "cache-control": "no-store" });
+      }
+
+      if (path === "/api/login" && request.method === "POST") {
+        const body = (await request.json()) as { password?: string; email?: string };
+        const expected = env.ADMIN_PASSWORD;
+        if (!expected) {
+          return json({ error: "ADMIN_PASSWORD is not configured on the Worker yet." }, 503);
+        }
+        if (!body.password || body.password !== expected) {
+          return json({ error: "Incorrect passcode." }, 401);
+        }
+        const email = body.email?.trim().toLowerCase() || "priyanka@priyankainberlin.com";
+        const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+        const token = await signSessionToken(email, exp, expected);
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        const secure = isLocal ? "" : "; Secure";
+        const headers = new Headers({
+          ...JSON_HEADERS,
+          "cache-control": "no-store",
+        });
+        headers.append(
+          "set-cookie",
+          `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; SameSite=Lax${secure}`
+        );
+        if (isLocal) {
+          headers.append(
+            "set-cookie",
+            "dev_admin_logged_out=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+          );
+        }
+        return new Response(JSON.stringify({ isAdmin: true, email }), { status: 200, headers });
       }
 
       if (path === "/api/logout" && request.method === "GET") {
         const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-        if (isLocal) {
-          return new Response(null, {
-            status: 302,
-            headers: {
-              location: "/",
-              "set-cookie": "dev_admin_logged_out=1; Path=/; HttpOnly; SameSite=Lax",
-              "cache-control": "no-store",
-            },
-          });
-        }
-        return new Response(null, {
-          status: 302,
-          headers: { location: "/cdn-cgi/access/logout", "cache-control": "no-store" },
+        const secure = isLocal ? "" : "; Secure";
+        const headers = new Headers({
+          location: "/",
+          "cache-control": "no-store",
         });
+        headers.append(
+          "set-cookie",
+          `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`
+        );
+        if (isLocal) {
+          headers.append("set-cookie", "dev_admin_logged_out=1; Path=/; HttpOnly; SameSite=Lax");
+        }
+        return new Response(null, { status: 302, headers });
       }
 
       if (path === "/api/dev-login" && request.method === "GET") {

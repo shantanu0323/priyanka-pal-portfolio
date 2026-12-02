@@ -36,6 +36,35 @@ export default function AdminDashboard() {
   const [sections, setSections] = useState<LocationSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadingSec, setUploadingSec] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState("priyankapal0311@gmail.com");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginPassword.trim() || loggingIn) return;
+    setLoggingIn(true);
+    setLoginError(null);
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setLoginError(data.error || "Sign in failed.");
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setLoginError("Could not reach server.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -119,17 +148,42 @@ export default function AdminDashboard() {
             <span>Checking Cloudflare Access session…</span>
           </div>
         ) : !isAdmin ? (
-          <div className={styles.stateCard}>
-            <p>
-              Admin access is protected by <strong>Cloudflare Access</strong>. Sign in with an
-              authorized email to manage media and site feedback.{" "}
-              {typeof window !== "undefined" &&
-                (window.location.hostname === "localhost" ||
-                  window.location.hostname === "127.0.0.1") && (
-                  <a href="/api/dev-login">Sign in (local dev)</a>
-                )}
+          <form className={styles.loginCard} onSubmit={handleLogin}>
+            <h2>Sign in to Admin</h2>
+            <p className={styles.loginSub}>
+              Enter your email and admin passcode to edit carousels or leave site feedback.
             </p>
-          </div>
+            <label className={styles.field}>
+              <span>Email</span>
+              <input
+                type="email"
+                autoComplete="username"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className={styles.field}>
+              <span>Passcode</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                placeholder="Enter admin passcode"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+                autoFocus
+              />
+            </label>
+            {loginError && <p className={styles.loginError}>{loginError}</p>}
+            <button
+              type="submit"
+              className={styles.loginBtn}
+              disabled={loggingIn || !loginPassword.trim()}
+            >
+              {loggingIn ? "Signing in…" : "Sign in"}
+            </button>
+          </form>
         ) : (
           <>
             <div className={styles.tabs}>

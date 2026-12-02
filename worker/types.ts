@@ -78,6 +78,8 @@ export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   MEDIA: R2Bucket;
+  /** Simple shared admin passcode (set via `wrangler secret put ADMIN_PASSWORD`). */
+  ADMIN_PASSWORD?: string;
   /** Comma-separated allowlist of admin emails. If omitted, any Cloudflare Access user is allowed. */
   ALLOWED_ADMIN_EMAILS?: string;
   /** Local dev only: set in .dev.vars to test admin mode locally without Cloudflare Access. */
