@@ -5,6 +5,8 @@ import {
   EyeOff,
   Loader2,
   MessageSquare,
+  Pencil,
+  RefreshCw,
   RotateCcw,
   Trash2,
   Upload,
@@ -14,14 +16,23 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
+import ImageEditorModal from "src/components/admin/ImageEditorModal";
+import {
+  SITE_IMAGE_SLOTS,
+  useSiteImages,
+  type SiteImageSlotMeta,
+} from "src/components/admin/SiteImagesContext";
 import Backdrop from "src/components/layout/Backdrop/Backdrop";
 import {
   deleteMedia,
   deleteReview,
   fetchContent,
   fetchReviews,
+  replaceSiteImage,
+  resetSiteImage,
   updateMedia,
   updateReview,
+  updateSiteImage,
   uploadMedia,
   type LocationSection,
   type SiteReview,
@@ -40,12 +51,15 @@ const OAUTH_ERRORS: Record<string, string> = {
 export default function AdminDashboard() {
   const router = useRouter();
   const { isAdmin, checked, email, refreshReviews } = useAdmin();
+  const { resolveSlot, refreshImages } = useSiteImages();
   const [tab, setTab] = useState<"feedback" | "media">("feedback");
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [reviews, setReviews] = useState<SiteReview[]>([]);
   const [sections, setSections] = useState<LocationSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadingSec, setUploadingSec] = useState<string | null>(null);
+  const [busySlot, setBusySlot] = useState<string | null>(null);
+  const [editingSlot, setEditingSlot] = useState<SiteImageSlotMeta | null>(null);
   const [loginEmail, setLoginEmail] = useState("priyankapal0311@gmail.com");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -333,6 +347,105 @@ export default function AdminDashboard() {
               </section>
             ) : (
               <section className={styles.panel}>
+                <div className={styles.secCard}>
+                  <div className={styles.secHead}>
+                    <div>
+                      <h3>Site Photos (Hero, About &amp; Brands)</h3>
+                      <p>
+                        Replace or adjust framing here, or edit directly on the{" "}
+                        <Link href="/">live site in Edit mode</Link>.
+                      </p>
+                    </div>
+                  </div>
+                  <div className={styles.slotGrid}>
+                    {SITE_IMAGE_SLOTS.map((meta) => {
+                      const resolved = resolveSlot(meta.slot, meta.defaultSrc, meta.defaultAlt);
+                      const isBusy = busySlot === meta.slot;
+                      return (
+                        <div key={meta.slot} className={styles.slotCard}>
+                          <div className={styles.slotThumb}>
+                            <img
+                              src={resolved.src}
+                              alt={resolved.alt}
+                              style={{
+                                objectPosition: `${resolved.focalX}% ${resolved.focalY}%`,
+                                ...(resolved.scale !== 1
+                                  ? {
+                                      transform: `scale(${resolved.scale})`,
+                                      transformOrigin: `${resolved.focalX}% ${resolved.focalY}%`,
+                                    }
+                                  : {}),
+                              }}
+                            />
+                          </div>
+                          <div className={styles.slotMeta}>
+                            <strong>{meta.label}</strong>
+                            <span>{resolved.isCustom ? "Customized" : "Default photo"}</span>
+                          </div>
+                          <div className={styles.slotActions}>
+                            <label className={styles.uploadBtn}>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                hidden
+                                disabled={isBusy}
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  if (!file) return;
+                                  setBusySlot(meta.slot);
+                                  try {
+                                    await replaceSiteImage(meta.slot, file);
+                                    await refreshImages();
+                                  } finally {
+                                    setBusySlot(null);
+                                  }
+                                }}
+                              />
+                              {isBusy ? (
+                                <Loader2 size={13} className={styles.spin} />
+                              ) : (
+                                <RefreshCw size={13} />
+                              )}
+                              <span>Replace</span>
+                            </label>
+                            <button
+                              type="button"
+                              className={styles.actionBtn}
+                              disabled={isBusy}
+                              onClick={() => setEditingSlot(meta)}
+                            >
+                              <Pencil size={13} />
+                              <span>Edit</span>
+                            </button>
+                            {resolved.isCustom && (
+                              <button
+                                type="button"
+                                className={cx(styles.actionBtn, styles.danger)}
+                                disabled={isBusy}
+                                onClick={async () => {
+                                  if (!window.confirm(`Reset "${meta.label}" to default?`)) return;
+                                  setBusySlot(meta.slot);
+                                  try {
+                                    await resetSiteImage(meta.slot);
+                                    await refreshImages();
+                                  } finally {
+                                    setBusySlot(null);
+                                  }
+                                }}
+                                aria-label={`Reset ${meta.label}`}
+                                title="Reset to default"
+                              >
+                                <RotateCcw size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {sections.length === 0 ? (
                   <div className={styles.stateCard}>
                     <p>
@@ -418,6 +531,45 @@ export default function AdminDashboard() {
           </>
         )}
       </main>
+
+      {editingSlot &&
+        (() => {
+          const resolved = resolveSlot(
+            editingSlot.slot,
+            editingSlot.defaultSrc,
+            editingSlot.defaultAlt
+          );
+          return (
+            <ImageEditorModal
+              title={editingSlot.label}
+              src={resolved.src}
+              aspectRatio={editingSlot.aspectRatio}
+              initialAlt={resolved.alt}
+              initialFocalX={resolved.focalX}
+              initialFocalY={resolved.focalY}
+              initialScale={resolved.scale}
+              canReset={resolved.isCustom}
+              onReplaceFile={async (file) => {
+                await replaceSiteImage(editingSlot.slot, file);
+                await refreshImages();
+              }}
+              onSave={async (values) => {
+                await updateSiteImage(editingSlot.slot, {
+                  alt: values.alt,
+                  focalX: values.focalX,
+                  focalY: values.focalY,
+                  scale: values.scale,
+                });
+                await refreshImages();
+              }}
+              onReset={async () => {
+                await resetSiteImage(editingSlot.slot);
+                await refreshImages();
+              }}
+              onClose={() => setEditingSlot(null)}
+            />
+          );
+        })()}
     </>
   );
 }

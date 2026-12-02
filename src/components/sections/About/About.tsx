@@ -1,11 +1,11 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Quote } from "lucide-react";
 import { useRef } from "react";
+import EditableImage from "src/components/admin/EditableImage";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import Tag from "src/components/ui/Tag/Tag";
 import { site } from "src/data/site";
-import { asset } from "src/lib/asset";
 import styles from "./About.module.less";
 
 const { about } = site;
@@ -22,15 +22,28 @@ export default function About() {
         <div ref={ref} className={styles.media}>
           <Reveal>
             <motion.div className={styles.portrait} style={{ y }}>
-              <img src={asset(about.photo.src)} alt={about.photo.alt} loading="lazy" />
+              <EditableImage
+                slot="about.portrait"
+                defaultSrc={about.photo.src}
+                defaultAlt={about.photo.alt}
+                label="About · Main Portrait"
+                aspectRatio="3 / 4"
+                loading="lazy"
+                controlsPosition="top-right"
+              />
             </motion.div>
           </Reveal>
           <Reveal delay={0.3} className={styles.polaroidWrap}>
             <motion.div className={styles.polaroid} style={{ y: ySmall }}>
-              <img
-                src={asset(about.photoSecondary.src)}
-                alt={about.photoSecondary.alt}
+              <EditableImage
+                slot="about.polaroid"
+                defaultSrc={about.photoSecondary.src}
+                defaultAlt={about.photoSecondary.alt}
+                label="About · Polaroid Photo"
+                aspectRatio="1 / 1"
                 loading="lazy"
+                compact
+                controlsPosition="top-right"
               />
             </motion.div>
           </Reveal>

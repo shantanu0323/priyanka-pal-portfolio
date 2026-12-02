@@ -173,7 +173,7 @@
 }
 
 .card {
-  flex: 0 0 260px;
+  flex: 0 0 230px;
   scroll-snap-align: start;
   display: flex;
   flex-direction: column;
@@ -185,7 +185,11 @@
     transform 0.2s @ease-out;
 
   @media (min-width: @bp-md) {
-    flex: 0 0 285px;
+    flex: 0 0 calc((100% - 2 * @space-4) / 3);
+  }
+
+  @media (min-width: @bp-lg) {
+    flex: 0 0 calc((100% - 4 * @space-4) / 5);
   }
 }
 
@@ -314,7 +318,7 @@
 .controlRow {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
@@ -322,12 +326,12 @@
   color: @text-subtle;
   display: inline-flex;
   cursor: grab;
-  margin-right: 2px;
+  margin-right: 1px;
 }
 
 .ctrlBtn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: @radius-sm;
   border: 1px solid @border-strong;
   background: fade(@ghost, 6%);
@@ -426,7 +430,7 @@
 }
 
 .uploadTile {
-  flex: 0 0 240px;
+  flex: 0 0 230px;
   scroll-snap-align: start;
   aspect-ratio: 9 / 16;
   border-radius: @radius-lg;
@@ -439,11 +443,19 @@
   justify-content: center;
   text-align: center;
   gap: @space-2;
-  padding: @space-5;
+  padding: @space-4;
   cursor: pointer;
   transition:
     background 0.2s @ease-out,
     border-color 0.2s @ease-out;
+
+  @media (min-width: @bp-md) {
+    flex: 0 0 calc((100% - 2 * @space-4) / 3);
+  }
+
+  @media (min-width: @bp-lg) {
+    flex: 0 0 calc((100% - 4 * @space-4) / 5);
+  }
 
   strong {
     font-size: 14px;

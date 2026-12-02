@@ -140,3 +140,255 @@
   justify-content: center;
   margin-top: auto;
 }
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: @space-4;
+}
+
+.editBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: @space-5;
+  padding: 9px 16px;
+  border-radius: @radius-pill;
+  border: 1px solid @pear;
+  background: fade(@pear, 14%);
+  color: @pear;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: @pear;
+    color: @text-on-pear;
+  }
+}
+
+.cardEditable {
+  outline: 2px dashed fade(@pear, 45%);
+  outline-offset: -3px;
+}
+
+.editorCard {
+  margin-bottom: @space-6;
+  padding: @space-5;
+  border-radius: @radius-lg;
+  background: fade(@navy-deep, 92%);
+  border: 1px solid fade(@pear, 45%);
+  display: flex;
+  flex-direction: column;
+  gap: @space-4;
+}
+
+.editorMetaRow {
+  display: grid;
+  gap: @space-3;
+
+  .from(@bp-sm; {
+    grid-template-columns: 2fr 1fr;
+  });
+}
+
+.editorGrid {
+  display: grid;
+  gap: @space-4;
+
+  .from(@bp-md; {
+    grid-template-columns: repeat(2, 1fr);
+  });
+}
+
+.editorItem {
+  display: flex;
+  flex-direction: column;
+  gap: @space-3;
+  padding: @space-4;
+  border-radius: @radius-md;
+  background: fade(@navy-ink, 65%);
+  border: 1px solid @border;
+}
+
+.editorItemHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: @space-2;
+
+  strong {
+    font-family: @font-mono;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: @pear;
+  }
+}
+
+.itemBtns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.iconBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: @radius-sm;
+  border: 1px solid @border-strong;
+  background: fade(@ghost, 6%);
+  color: @ghost;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: @pear;
+    color: @pear;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: @space-2;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  span {
+    font-family: @font-mono;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: @text-subtle;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: @radius-sm;
+    border: 1px solid @border-strong;
+    background: fade(@navy-ink, 85%);
+    color: @ghost;
+    font-family: @font-body;
+    font-size: 14px;
+    resize: vertical;
+
+    &:focus {
+      outline: 2px solid @pear;
+      outline-offset: 1px;
+    }
+  }
+}
+
+.checkRow {
+  display: inline-flex;
+  align-items: center;
+  gap: @space-2;
+  font-size: 13px;
+  color: @text-muted;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: @pear;
+  }
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: @space-2;
+  padding-top: @space-3;
+  border-top: 1px solid @border;
+}
+
+.editorLeft,
+.editorRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: @space-2;
+}
+
+.editorRight {
+  margin-left: auto;
+}
+
+.ghostBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: @radius-pill;
+  border: 1px solid @border-strong;
+  background: fade(@ghost, 6%);
+  color: @text-muted;
+  font-family: @font-mono;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: @ghost;
+    color: @ghost;
+  }
+}
+
+.dangerBtn:hover:not(:disabled) {
+  border-color: #ff6b6b;
+  color: #ff8a8a;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: @radius-pill;
+  border: 0;
+  background: @pear;
+  color: @text-on-pear;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.error {
+  margin: 0;
+  color: #ff9c9c;
+  font-family: @font-mono;
+  font-size: 12px;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

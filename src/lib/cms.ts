@@ -48,6 +48,66 @@ export type AdminMe = {
 
 export type AdminMode = "view" | "edit" | "review";
 
+export type SiteImageOverride = {
+  slot: string;
+  site: string;
+  mediaUrl: string | null;
+  alt: string | null;
+  focalX: number;
+  focalY: number;
+  scale: number;
+  updatedAt: string;
+};
+
+export type GalleryItem = {
+  id: string;
+  site: string;
+  mediaUrl: string | null;
+  fallbackSrc: string | null;
+  alt: string;
+  caption: string;
+  wide: boolean;
+  focalX: number;
+  focalY: number;
+  scale: number;
+  position: number;
+  visible: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SiteImagesPayload = {
+  slots: Record<string, SiteImageOverride>;
+  gallery: GalleryItem[] | null;
+};
+
+export type StatItem = {
+  value: number;
+  decimals?: number;
+  suffix?: string;
+  label: string;
+};
+
+export type StatsSettings = {
+  items: StatItem[];
+  note: string;
+};
+
+export type PackageItem = {
+  name: string;
+  price: string;
+  priceNote: string;
+  features: string[];
+  highlight?: boolean;
+  cta: string;
+};
+
+export type PackagesSettings = {
+  description: string;
+  highlightLabel: string;
+  items: PackageItem[];
+};
+
 const LARGE_FILE_BYTES = 40 * 1024 * 1024;
 
 export function getFileWarning(file: File): string | null {
@@ -337,6 +397,193 @@ export async function updateReview(
 
 export async function deleteReview(id: string): Promise<void> {
   const res = await fetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+  await parseJson(res);
+}
+
+export async function fetchSiteImages(
+  site = "main",
+  includeHidden = false
+): Promise<SiteImagesPayload> {
+  try {
+    const qs = new URLSearchParams({ site });
+    if (includeHidden) qs.set("includeHidden", "1");
+    const res = await fetch(`/api/site-images?${qs.toString()}`, { credentials: "same-origin" });
+    if (!res.ok) return { slots: {}, gallery: null };
+    const data = (await res.json()) as Partial<SiteImagesPayload>;
+    return {
+      slots: data.slots ?? {},
+      gallery: data.gallery ?? null,
+    };
+  } catch {
+    return { slots: {}, gallery: null };
+  }
+}
+
+export async function replaceSiteImage(
+  slot: string,
+  file: File,
+  meta?: { alt?: string; focalX?: number; focalY?: number; scale?: number; site?: string }
+): Promise<SiteImageOverride> {
+  const form = new FormData();
+  form.set("file", file);
+  if (meta?.site) form.set("site", meta.site);
+  if (meta?.alt !== undefined) form.set("alt", meta.alt);
+  if (meta?.focalX !== undefined) form.set("focalX", String(meta.focalX));
+  if (meta?.focalY !== undefined) form.set("focalY", String(meta.focalY));
+  if (meta?.scale !== undefined) form.set("scale", String(meta.scale));
+
+  const res = await fetch(`/api/admin/site-images/${encodeURIComponent(slot)}`, {
+    method: "PUT",
+    credentials: "same-origin",
+    body: form,
+  });
+  const data = await parseJson<{ image: SiteImageOverride }>(res);
+  return data.image;
+}
+
+export async function updateSiteImage(
+  slot: string,
+  patch: { alt?: string | null; focalX?: number; focalY?: number; scale?: number; site?: string }
+): Promise<SiteImageOverride> {
+  const res = await fetch(`/api/admin/site-images/${encodeURIComponent(slot)}`, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  const data = await parseJson<{ image: SiteImageOverride }>(res);
+  return data.image;
+}
+
+export async function resetSiteImage(slot: string): Promise<void> {
+  const res = await fetch(`/api/admin/site-images/${encodeURIComponent(slot)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+  await parseJson(res);
+}
+
+export async function seedGallery(
+  items: Array<{ id?: string; fallbackSrc: string; alt: string; caption: string; wide?: boolean }>,
+  site = "main"
+): Promise<GalleryItem[]> {
+  const res = await fetch("/api/admin/gallery/seed", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ site, items }),
+  });
+  const data = await parseJson<{ gallery: GalleryItem[] }>(res);
+  return data.gallery;
+}
+
+export async function uploadGalleryItem(input: {
+  file: File;
+  caption?: string;
+  alt?: string;
+  wide?: boolean;
+  site?: string;
+}): Promise<GalleryItem> {
+  const form = new FormData();
+  form.set("file", input.file);
+  if (input.site) form.set("site", input.site);
+  if (input.caption) form.set("caption", input.caption);
+  if (input.alt) form.set("alt", input.alt);
+  if (input.wide !== undefined) form.set("wide", input.wide ? "1" : "0");
+
+  const res = await fetch("/api/admin/gallery", {
+    method: "POST",
+    credentials: "same-origin",
+    body: form,
+  });
+  const data = await parseJson<{ item: GalleryItem }>(res);
+  return data.item;
+}
+
+export async function replaceGalleryItem(id: string, file: File): Promise<GalleryItem> {
+  const form = new FormData();
+  form.set("file", file);
+  const res = await fetch(`/api/admin/gallery/${encodeURIComponent(id)}/replace`, {
+    method: "PUT",
+    credentials: "same-origin",
+    body: form,
+  });
+  const data = await parseJson<{ item: GalleryItem }>(res);
+  return data.item;
+}
+
+export async function updateGalleryItem(
+  id: string,
+  patch: {
+    caption?: string;
+    alt?: string;
+    wide?: boolean;
+    focalX?: number;
+    focalY?: number;
+    scale?: number;
+    visible?: boolean;
+    resetImage?: boolean;
+  }
+): Promise<GalleryItem> {
+  const res = await fetch(`/api/admin/gallery/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  const data = await parseJson<{ item: GalleryItem }>(res);
+  return data.item;
+}
+
+export async function reorderGalleryItems(
+  items: Array<{ id: string; position: number }>
+): Promise<void> {
+  const res = await fetch("/api/admin/gallery/reorder", {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+  await parseJson(res);
+}
+
+export async function deleteGalleryItem(id: string): Promise<void> {
+  const res = await fetch(`/api/admin/gallery/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+  await parseJson(res);
+}
+
+export async function fetchSiteSettings(site = "main"): Promise<Record<string, unknown>> {
+  try {
+    const qs = new URLSearchParams({ site });
+    const res = await fetch(`/api/site-settings?${qs.toString()}`, { credentials: "same-origin" });
+    if (!res.ok) return {};
+    const data = (await res.json()) as { settings?: Record<string, unknown> };
+    return data.settings ?? {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveSiteSetting<T>(key: string, value: T, site = "main"): Promise<T> {
+  const res = await fetch(`/api/admin/site-settings/${encodeURIComponent(key)}`, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ site, value }),
+  });
+  const data = await parseJson<{ value: T }>(res);
+  return data.value;
+}
+
+export async function resetSiteSetting(key: string, site = "main"): Promise<void> {
+  const qs = new URLSearchParams({ site });
+  const res = await fetch(`/api/admin/site-settings/${encodeURIComponent(key)}?${qs.toString()}`, {
     method: "DELETE",
     credentials: "same-origin",
   });

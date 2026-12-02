@@ -139,3 +139,38 @@ export interface ReviewRow {
   created_at: string;
   resolved_at: string | null;
 }
+
+export interface SiteImageRow {
+  slot: string;
+  site: string;
+  media_key: string | null;
+  alt: string | null;
+  focal_x: number;
+  focal_y: number;
+  scale: number;
+  updated_at: string;
+}
+
+export interface GalleryItemRow {
+  id: string;
+  site: string;
+  media_key: string | null;
+  fallback_src: string | null;
+  alt: string;
+  caption: string;
+  wide: number;
+  focal_x: number;
+  focal_y: number;
+  scale: number;
+  position: number;
+  visible: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SiteSettingRow {
+  site: string;
+  key: string;
+  value_json: string;
+  updated_at: string;
+}

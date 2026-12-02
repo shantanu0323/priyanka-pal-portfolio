@@ -6,12 +6,45 @@
 
 .head {
   .container();
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: @space-4;
+}
+
+.addPhotoBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: @space-2;
+  margin-bottom: @space-5;
+  padding: 10px 18px;
+  border-radius: @radius-pill;
+  border: 1px solid @pear;
+  background: fade(@pear, 14%);
+  color: @pear;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: @pear;
+    color: @text-on-pear;
+  }
 }
 
 .marquee {
   overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.editMarquee {
+  overflow-x: auto;
+  mask-image: none;
+  -webkit-mask-image: none;
+  padding-inline: @space-5;
 }
 
 .track {
@@ -25,6 +58,10 @@
   &.paused {
     animation-play-state: paused;
   }
+}
+
+.editTrack {
+  animation: none;
 }
 
 .row {
@@ -50,7 +87,12 @@
   }
 }
 
+.itemHidden {
+  opacity: 0.5;
+}
+
 .photo {
+  position: relative;
   display: block;
   height: clamp(280px, 48vh, 480px);
   aspect-ratio: 3 / 4;
@@ -70,6 +112,124 @@
 
   &:hover img {
     transform: scale(1.05);
+  }
+}
+
+.photoEditable {
+  outline: 2px dashed fade(@pear, 45%);
+  outline-offset: -3px;
+}
+
+.photoDropActive {
+  outline: 2px solid @pear;
+  box-shadow: @glow-pear;
+}
+
+.draftBadge {
+  position: absolute;
+  top: @space-3;
+  left: @space-3;
+  padding: 3px 9px;
+  border-radius: @radius-pill;
+  background: fade(@navy-ink, 85%);
+  border: 1px solid @pear;
+  color: @pear;
+  font-family: @font-mono;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.busyOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: @space-2;
+  background: fade(@navy-ink, 78%);
+  color: @pear;
+  font-family: @font-mono;
+  font-size: 12px;
+}
+
+.editControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: @space-2;
+}
+
+.ctrlBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: @radius-sm;
+  border: 1px solid @border-strong;
+  background: fade(@navy-deep, 85%);
+  color: @ghost;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: @pear;
+    color: @pear;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.dangerBtn:hover:not(:disabled) {
+  border-color: #ff6b6b;
+  color: #ff8a8a;
+}
+
+.uploadTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: @space-2;
+  height: clamp(280px, 48vh, 480px);
+  aspect-ratio: 3 / 4;
+  padding: @space-4;
+  border-radius: @radius-lg;
+  border: 2px dashed fade(@pear, 45%);
+  background: fade(@pear, 6%);
+  color: @pear;
+  text-align: center;
+  cursor: pointer;
+
+  strong {
+    font-family: @font-display;
+    font-size: 16px;
+    color: @ghost;
+  }
+
+  span {
+    font-family: @font-mono;
+    font-size: 11px;
+    color: @text-subtle;
+  }
+
+  &:hover {
+    border-color: @pear;
+    background: fade(@pear, 12%);
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

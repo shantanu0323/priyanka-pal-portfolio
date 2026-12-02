@@ -52,3 +52,43 @@ CREATE TABLE IF NOT EXISTS site_reviews (
 );
 
 CREATE INDEX IF NOT EXISTS idx_reviews_site_status ON site_reviews (site, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_images (
+  slot TEXT PRIMARY KEY,
+  site TEXT NOT NULL DEFAULT 'main',
+  media_key TEXT,
+  alt TEXT,
+  focal_x REAL NOT NULL DEFAULT 50,
+  focal_y REAL NOT NULL DEFAULT 50,
+  scale REAL NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_images_site ON site_images (site);
+
+CREATE TABLE IF NOT EXISTS gallery_items (
+  id TEXT PRIMARY KEY,
+  site TEXT NOT NULL DEFAULT 'main',
+  media_key TEXT,
+  fallback_src TEXT,
+  alt TEXT NOT NULL DEFAULT '',
+  caption TEXT NOT NULL DEFAULT '',
+  wide INTEGER NOT NULL DEFAULT 0,
+  focal_x REAL NOT NULL DEFAULT 50,
+  focal_y REAL NOT NULL DEFAULT 50,
+  scale REAL NOT NULL DEFAULT 1,
+  position INTEGER NOT NULL DEFAULT 0,
+  visible INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_gallery_site_pos ON gallery_items (site, position);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  site TEXT NOT NULL DEFAULT 'main',
+  key TEXT NOT NULL,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (site, key)
+);

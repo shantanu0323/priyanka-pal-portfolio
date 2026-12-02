@@ -1,4 +1,13 @@
-import type { Env, ExecutionContext, MediaRow, ReviewRow, SectionRow } from "./types";
+import type {
+  Env,
+  ExecutionContext,
+  GalleryItemRow,
+  MediaRow,
+  ReviewRow,
+  SectionRow,
+  SiteImageRow,
+  SiteSettingRow,
+} from "./types";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 
@@ -185,6 +194,117 @@ function serializeReview(row: ReviewRow) {
     createdAt: row.created_at,
     resolvedAt: row.resolved_at,
   };
+}
+
+function clamp(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, value));
+}
+
+function serializeSiteImage(row: SiteImageRow) {
+  return {
+    slot: row.slot,
+    site: row.site,
+    mediaUrl: mediaUrl(row.media_key),
+    alt: row.alt,
+    focalX: row.focal_x,
+    focalY: row.focal_y,
+    scale: row.scale,
+    updatedAt: row.updated_at,
+  };
+}
+
+function serializeGalleryItem(row: GalleryItemRow) {
+  return {
+    id: row.id,
+    site: row.site,
+    mediaUrl: mediaUrl(row.media_key),
+    fallbackSrc: row.fallback_src,
+    alt: row.alt,
+    caption: row.caption,
+    wide: row.wide === 1,
+    focalX: row.focal_x,
+    focalY: row.focal_y,
+    scale: row.scale,
+    position: row.position,
+    visible: row.visible === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function handleGetSiteImages(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const site = url.searchParams.get("site") || "main";
+  const includeHidden =
+    url.searchParams.get("includeHidden") === "1" &&
+    Boolean(await getAdminEmail(request, env, true));
+
+  const cacheHeader = includeHidden ? "no-store" : "public, max-age=30, stale-while-revalidate=60";
+
+  try {
+    const { results: slotRows } = await env.DB.prepare("SELECT * FROM site_images WHERE site = ?")
+      .bind(site)
+      .all<SiteImageRow>();
+
+    const slots: Record<string, ReturnType<typeof serializeSiteImage>> = {};
+    for (const row of slotRows) {
+      slots[row.slot] = serializeSiteImage(row);
+    }
+
+    const totalRow = await env.DB.prepare(
+      "SELECT COUNT(*) as total FROM gallery_items WHERE site = ?"
+    )
+      .bind(site)
+      .first<{ total: number }>();
+
+    let gallery: Array<ReturnType<typeof serializeGalleryItem>> | null = null;
+    if ((totalRow?.total ?? 0) > 0) {
+      const gallerySql = includeHidden
+        ? "SELECT * FROM gallery_items WHERE site = ? ORDER BY position ASC, created_at ASC"
+        : "SELECT * FROM gallery_items WHERE site = ? AND visible = 1 ORDER BY position ASC, created_at ASC";
+      const { results: galleryRows } = await env.DB.prepare(gallerySql)
+        .bind(site)
+        .all<GalleryItemRow>();
+      gallery = galleryRows.map(serializeGalleryItem);
+    }
+
+    return json({ slots, gallery }, 200, { "cache-control": cacheHeader });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("no such table")) {
+      return json({ slots: {}, gallery: null }, 200, { "cache-control": "no-store" });
+    }
+    throw err;
+  }
+}
+
+async function handleGetSiteSettings(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const site = url.searchParams.get("site") || "main";
+  const isAdmin = Boolean(await getAdminEmail(request, env, true));
+  const cacheHeader = isAdmin ? "no-store" : "public, max-age=30, stale-while-revalidate=60";
+
+  try {
+    const { results } = await env.DB.prepare("SELECT * FROM site_settings WHERE site = ?")
+      .bind(site)
+      .all<SiteSettingRow>();
+    const settings: Record<string, unknown> = {};
+    for (const row of results) {
+      try {
+        settings[row.key] = JSON.parse(row.value_json);
+      } catch {
+        // skip corrupted json
+      }
+    }
+    return json({ settings }, 200, { "cache-control": cacheHeader });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("no such table")) {
+      return json({ settings: {} }, 200, { "cache-control": "no-store" });
+    }
+    throw err;
+  }
 }
 
 async function handleMediaGet(request: Request, env: Env, key: string): Promise<Response> {
@@ -732,6 +852,379 @@ async function handleAdminApi(
     }
   }
 
+  // --- SITE IMAGE SLOTS (Hero, About, Brands) ---
+  const siteImageMatch = path.match(/^\/api\/admin\/site-images\/([^/]+)$/);
+  if (siteImageMatch) {
+    const slot = decodeURIComponent(siteImageMatch[1]).trim();
+    if (!slot || !/^[a-z0-9._-]+$/i.test(slot)) {
+      return json({ error: "Invalid image slot" }, 400);
+    }
+
+    if (method === "PUT") {
+      const existing = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
+        .bind(slot)
+        .first<SiteImageRow>();
+
+      const contentType = request.headers.get("content-type") || "";
+      if (contentType.includes("multipart/form-data")) {
+        const form = await request.formData();
+        const file = form.get("file");
+        if (!(file instanceof File)) {
+          return json({ error: "file is required" }, 400);
+        }
+
+        const site = String(form.get("site") || existing?.site || "main").trim() || "main";
+        const versionId = crypto.randomUUID();
+        const ext = getExtension(file.name, file.type, "jpg");
+        const newKey = `${site}/slots/${slot}/${versionId}.${ext}`;
+
+        await env.MEDIA.put(newKey, await file.arrayBuffer(), {
+          httpMetadata: {
+            contentType: file.type || "image/jpeg",
+            cacheControl: "public, max-age=31536000, immutable",
+          },
+        });
+
+        const altRaw = form.get("alt");
+        const alt = altRaw !== null ? String(altRaw).trim() || null : (existing?.alt ?? null);
+        const focalX =
+          form.get("focalX") !== null
+            ? clamp(Number(form.get("focalX")), 0, 100, existing?.focal_x ?? 50)
+            : (existing?.focal_x ?? 50);
+        const focalY =
+          form.get("focalY") !== null
+            ? clamp(Number(form.get("focalY")), 0, 100, existing?.focal_y ?? 50)
+            : (existing?.focal_y ?? 50);
+        const scale =
+          form.get("scale") !== null
+            ? clamp(Number(form.get("scale")), 1, 2.5, existing?.scale ?? 1)
+            : (existing?.scale ?? 1);
+
+        await env.DB.prepare(
+          `INSERT INTO site_images (slot, site, media_key, alt, focal_x, focal_y, scale)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(slot) DO UPDATE SET
+             media_key = excluded.media_key,
+             alt = excluded.alt,
+             focal_x = excluded.focal_x,
+             focal_y = excluded.focal_y,
+             scale = excluded.scale,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+        )
+          .bind(slot, site, newKey, alt, focalX, focalY, scale)
+          .run();
+
+        if (existing?.media_key && existing.media_key !== newKey) {
+          ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+        }
+
+        const updated = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
+          .bind(slot)
+          .first<SiteImageRow>();
+        return json({ image: updated ? serializeSiteImage(updated) : null });
+      }
+
+      const body = (await request.json()) as {
+        site?: string;
+        alt?: string | null;
+        focalX?: number;
+        focalY?: number;
+        scale?: number;
+      };
+      const site = body.site?.trim() || existing?.site || "main";
+      const alt = body.alt !== undefined ? body.alt?.trim() || null : (existing?.alt ?? null);
+      const focalX =
+        body.focalX !== undefined
+          ? clamp(body.focalX, 0, 100, existing?.focal_x ?? 50)
+          : (existing?.focal_x ?? 50);
+      const focalY =
+        body.focalY !== undefined
+          ? clamp(body.focalY, 0, 100, existing?.focal_y ?? 50)
+          : (existing?.focal_y ?? 50);
+      const scale =
+        body.scale !== undefined
+          ? clamp(body.scale, 1, 2.5, existing?.scale ?? 1)
+          : (existing?.scale ?? 1);
+      const mediaKey = existing?.media_key ?? null;
+
+      await env.DB.prepare(
+        `INSERT INTO site_images (slot, site, media_key, alt, focal_x, focal_y, scale)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slot) DO UPDATE SET
+           alt = excluded.alt,
+           focal_x = excluded.focal_x,
+           focal_y = excluded.focal_y,
+           scale = excluded.scale,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+      )
+        .bind(slot, site, mediaKey, alt, focalX, focalY, scale)
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
+        .bind(slot)
+        .first<SiteImageRow>();
+      return json({ image: updated ? serializeSiteImage(updated) : null });
+    }
+
+    if (method === "DELETE") {
+      const existing = await env.DB.prepare("SELECT media_key FROM site_images WHERE slot = ?")
+        .bind(slot)
+        .first<{ media_key: string | null }>();
+      await env.DB.prepare("DELETE FROM site_images WHERE slot = ?").bind(slot).run();
+      if (existing?.media_key) {
+        ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+      }
+      return json({ reset: true, slot });
+    }
+  }
+
+  // --- GALLERY ITEMS ---
+  if (path === "/api/admin/gallery/seed" && method === "POST") {
+    const body = (await request.json()) as {
+      site?: string;
+      items?: Array<{
+        id?: string;
+        fallbackSrc: string;
+        alt: string;
+        caption: string;
+        wide?: boolean;
+      }>;
+    };
+    const site = body.site?.trim() || "main";
+    const existingCount = await env.DB.prepare(
+      "SELECT COUNT(*) as total FROM gallery_items WHERE site = ?"
+    )
+      .bind(site)
+      .first<{ total: number }>();
+
+    if ((existingCount?.total ?? 0) === 0 && Array.isArray(body.items) && body.items.length > 0) {
+      const stmts = body.items.map((item, idx) => {
+        const id = item.id?.trim() || crypto.randomUUID();
+        return env.DB.prepare(
+          "INSERT INTO gallery_items (id, site, media_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible) VALUES (?, ?, NULL, ?, ?, ?, ?, 50, 50, 1, ?, 1)"
+        ).bind(
+          id,
+          site,
+          item.fallbackSrc,
+          item.alt ?? "",
+          item.caption ?? "",
+          item.wide ? 1 : 0,
+          idx
+        );
+      });
+      await env.DB.batch(stmts);
+    }
+
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM gallery_items WHERE site = ? ORDER BY position ASC, created_at ASC"
+    )
+      .bind(site)
+      .all<GalleryItemRow>();
+    return json({ gallery: results.map(serializeGalleryItem) });
+  }
+
+  if (path === "/api/admin/gallery/reorder" && method === "PATCH") {
+    const body = (await request.json()) as {
+      items?: Array<{ id: string; position: number }>;
+    };
+    const statements = (body.items ?? []).map((item) =>
+      env.DB.prepare(
+        "UPDATE gallery_items SET position = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      ).bind(item.position, item.id)
+    );
+    if (statements.length > 0) {
+      await env.DB.batch(statements);
+    }
+    return json({ updated: statements.length });
+  }
+
+  if (path === "/api/admin/gallery" && method === "POST") {
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) {
+      return json({ error: "file is required" }, 400);
+    }
+
+    const site = String(form.get("site") || "main").trim() || "main";
+    const id = crypto.randomUUID();
+    const ext = getExtension(file.name, file.type, "jpg");
+    const mediaKey = `${site}/gallery/${id}.${ext}`;
+
+    await env.MEDIA.put(mediaKey, await file.arrayBuffer(), {
+      httpMetadata: {
+        contentType: file.type || "image/jpeg",
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+
+    const maxRow = await env.DB.prepare(
+      "SELECT COALESCE(MAX(position), -1) as max_pos FROM gallery_items WHERE site = ?"
+    )
+      .bind(site)
+      .first<{ max_pos: number }>();
+    const position = (maxRow?.max_pos ?? -1) + 1;
+
+    const caption = String(form.get("caption") || "").trim();
+    const alt = String(form.get("alt") || caption || "Gallery photo").trim();
+    const wide = form.get("wide") === "true" || form.get("wide") === "1" ? 1 : 0;
+
+    await env.DB.prepare(
+      "INSERT INTO gallery_items (id, site, media_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible) VALUES (?, ?, ?, NULL, ?, ?, ?, 50, 50, 1, ?, 1)"
+    )
+      .bind(id, site, mediaKey, alt, caption, wide, position)
+      .run();
+
+    const row = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
+      .bind(id)
+      .first<GalleryItemRow>();
+    return json({ item: row ? serializeGalleryItem(row) : null }, 201);
+  }
+
+  const galleryReplaceMatch = path.match(/^\/api\/admin\/gallery\/([^/]+)\/replace$/);
+  if (galleryReplaceMatch && method === "PUT") {
+    const itemId = decodeURIComponent(galleryReplaceMatch[1]);
+    const existing = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
+      .bind(itemId)
+      .first<GalleryItemRow>();
+    if (!existing) return json({ error: "Gallery item not found" }, 404);
+
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) {
+      return json({ error: "file is required" }, 400);
+    }
+
+    const versionId = crypto.randomUUID();
+    const ext = getExtension(file.name, file.type, "jpg");
+    const newKey = `${existing.site}/gallery/${versionId}.${ext}`;
+
+    await env.MEDIA.put(newKey, await file.arrayBuffer(), {
+      httpMetadata: {
+        contentType: file.type || "image/jpeg",
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+
+    await env.DB.prepare(
+      "UPDATE gallery_items SET media_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+    )
+      .bind(newKey, itemId)
+      .run();
+
+    if (existing.media_key && existing.media_key !== newKey) {
+      ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
+      .bind(itemId)
+      .first<GalleryItemRow>();
+    return json({ item: updated ? serializeGalleryItem(updated) : null });
+  }
+
+  const galleryMatch = path.match(/^\/api\/admin\/gallery\/([^/]+)$/);
+  if (galleryMatch) {
+    const itemId = decodeURIComponent(galleryMatch[1]);
+    if (method === "PATCH") {
+      const existing = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
+        .bind(itemId)
+        .first<GalleryItemRow>();
+      if (!existing) return json({ error: "Gallery item not found" }, 404);
+
+      const body = (await request.json()) as {
+        caption?: string;
+        alt?: string;
+        wide?: boolean;
+        focalX?: number;
+        focalY?: number;
+        scale?: number;
+        visible?: boolean;
+        resetImage?: boolean;
+      };
+
+      const caption = body.caption !== undefined ? body.caption.trim() : existing.caption;
+      const alt = body.alt !== undefined ? body.alt.trim() : existing.alt;
+      const wide = body.wide !== undefined ? (body.wide ? 1 : 0) : existing.wide;
+      const focalX =
+        body.focalX !== undefined ? clamp(body.focalX, 0, 100, existing.focal_x) : existing.focal_x;
+      const focalY =
+        body.focalY !== undefined ? clamp(body.focalY, 0, 100, existing.focal_y) : existing.focal_y;
+      const scale =
+        body.scale !== undefined ? clamp(body.scale, 1, 2.5, existing.scale) : existing.scale;
+      const visible = body.visible !== undefined ? (body.visible ? 1 : 0) : existing.visible;
+
+      let mediaKey = existing.media_key;
+      if (body.resetImage && existing.fallback_src) {
+        if (existing.media_key) {
+          ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+        }
+        mediaKey = null;
+      }
+
+      await env.DB.prepare(
+        "UPDATE gallery_items SET media_key = ?, alt = ?, caption = ?, wide = ?, focal_x = ?, focal_y = ?, scale = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      )
+        .bind(mediaKey, alt, caption, wide, focalX, focalY, scale, visible, itemId)
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
+        .bind(itemId)
+        .first<GalleryItemRow>();
+      return json({ item: updated ? serializeGalleryItem(updated) : null });
+    }
+
+    if (method === "DELETE") {
+      const existing = await env.DB.prepare("SELECT media_key FROM gallery_items WHERE id = ?")
+        .bind(itemId)
+        .first<{ media_key: string | null }>();
+      if (!existing) return json({ error: "Gallery item not found" }, 404);
+
+      await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(itemId).run();
+      if (existing.media_key) {
+        ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+      }
+      return json({ deleted: true, id: itemId });
+    }
+  }
+
+  // --- SITE SETTINGS (Stats, Packages, etc.) ---
+  const settingMatch = path.match(/^\/api\/admin\/site-settings\/([^/]+)$/);
+  if (settingMatch) {
+    const key = decodeURIComponent(settingMatch[1]).trim();
+    if (!key || !/^[a-z0-9._-]+$/i.test(key)) {
+      return json({ error: "Invalid setting key" }, 400);
+    }
+
+    if (method === "PUT") {
+      const body = (await request.json()) as { site?: string; value?: unknown };
+      if (body.value === undefined) {
+        return json({ error: "value is required" }, 400);
+      }
+      const site = body.site?.trim() || "main";
+      const serialized = JSON.stringify(body.value);
+
+      await env.DB.prepare(
+        `INSERT INTO site_settings (site, key, value_json)
+         VALUES (?, ?, ?)
+         ON CONFLICT(site, key) DO UPDATE SET
+           value_json = excluded.value_json,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+      )
+        .bind(site, key, serialized)
+        .run();
+
+      return json({ key, value: body.value });
+    }
+
+    if (method === "DELETE") {
+      const url = new URL(request.url);
+      const site = url.searchParams.get("site") || "main";
+      await env.DB.prepare("DELETE FROM site_settings WHERE site = ? AND key = ?")
+        .bind(site, key)
+        .run();
+      return json({ reset: true, key });
+    }
+  }
+
   return json({ error: "Not Found" }, 404);
 }
 
@@ -929,6 +1422,14 @@ const worker = {
 
       if (path === "/api/content" && request.method === "GET") {
         return await handleGetContent(request, env);
+      }
+
+      if (path === "/api/site-images" && request.method === "GET") {
+        return await handleGetSiteImages(request, env);
+      }
+
+      if (path === "/api/site-settings" && request.method === "GET") {
+        return await handleGetSiteSettings(request, env);
       }
 
       if (path.startsWith("/api/admin/")) {

@@ -1,22 +1,33 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Play } from "lucide-react";
 import { useRef } from "react";
+import EditableImage from "src/components/admin/EditableImage";
+import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
 import Tag from "src/components/ui/Tag/Tag";
 import TiltCard from "src/components/ui/TiltCard/TiltCard";
 import { site } from "src/data/site";
-import { asset } from "src/lib/asset";
 import { ease, fadeUp, lineReveal, stagger } from "src/lib/motion";
 import styles from "./Hero.module.less";
 
 const { hero, name } = site;
 
 export default function Hero() {
+  const { stats } = useSiteSettings();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const yBack = useTransform(scrollYProgress, [0, 1], [0, -120]);
   const yFront = useTransform(scrollYProgress, [0, 1], [0, 60]);
   const [main, second, third] = hero.photos;
+
+  const formatStat = (idx: number, fallback: string) => {
+    const item = stats.items[idx];
+    if (!item) return fallback;
+    const dec = item.decimals ?? 0;
+    return `${item.value.toFixed(dec)}${item.suffix ?? ""}`;
+  };
+  const badgePrimaryValue = formatStat(0, hero.badge.value);
+  const badgeSecondaryValue = formatStat(2, hero.badgeSecondary.value);
 
   return (
     <section id="top" ref={ref} className={styles.hero}>
@@ -71,7 +82,16 @@ export default function Hero() {
           animate={{ opacity: 1, rotate: -8, x: 0 }}
           transition={{ duration: 1.1, delay: 0.5, ease }}
         >
-          <img src={asset(second.src)} alt={second.alt} className={styles.photo} />
+          <EditableImage
+            slot="hero.back-left"
+            defaultSrc={second.src}
+            defaultAlt={second.alt}
+            label="Hero · Back Left Photo"
+            aspectRatio="3 / 4"
+            className={styles.photo}
+            compact
+            controlsPosition="top-left"
+          />
         </motion.div>
         <motion.div
           className={styles.backRight}
@@ -80,7 +100,16 @@ export default function Hero() {
           animate={{ opacity: 1, rotate: 7, x: 0 }}
           transition={{ duration: 1.1, delay: 0.6, ease }}
         >
-          <img src={asset(third.src)} alt={third.alt} className={styles.photo} />
+          <EditableImage
+            slot="hero.back-right"
+            defaultSrc={third.src}
+            defaultAlt={third.alt}
+            label="Hero · Back Right Photo"
+            aspectRatio="3 / 4"
+            className={styles.photo}
+            compact
+            controlsPosition="bottom-right"
+          />
         </motion.div>
         <motion.div
           className={styles.front}
@@ -90,7 +119,15 @@ export default function Hero() {
           transition={{ duration: 1.1, delay: 0.3, ease }}
         >
           <TiltCard className={styles.card}>
-            <img src={asset(main.src)} alt={main.alt} className={styles.photo} />
+            <EditableImage
+              slot="hero.main"
+              defaultSrc={main.src}
+              defaultAlt={main.alt}
+              label="Hero · Front Photo"
+              aspectRatio="4 / 5"
+              className={styles.photo}
+              controlsPosition="top-left"
+            />
           </TiltCard>
         </motion.div>
 
@@ -100,7 +137,7 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1, ease }}
         >
-          <strong>{hero.badge.value}</strong>
+          <strong>{badgePrimaryValue}</strong>
           <span>{hero.badge.label}</span>
         </motion.div>
         <motion.div
@@ -109,7 +146,7 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1.15, ease }}
         >
-          <strong>{hero.badgeSecondary.value}</strong>
+          <strong>{badgeSecondaryValue}</strong>
           <span>{hero.badgeSecondary.label}</span>
         </motion.div>
       </div>

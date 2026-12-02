@@ -1,27 +1,367 @@
-import { ArrowUpRight, Check, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { useAdmin } from "src/components/admin/AdminContext";
+import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { mailto, site } from "src/data/site";
+import { resetSiteSetting, saveSiteSetting, type PackageItem } from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import styles from "./Packages.module.less";
 
-const { packages, contact } = site;
+const { packages: staticPackages, contact } = site;
+
+type PackageDraft = {
+  name: string;
+  priceNote: string;
+  price: string;
+  featuresText: string;
+  cta: string;
+  highlight: boolean;
+};
+
+function toDrafts(items: PackageItem[]): PackageDraft[] {
+  return items.map((p) => ({
+    name: p.name,
+    priceNote: p.priceNote,
+    price: p.price,
+    featuresText: p.features.join("\n"),
+    cta: p.cta,
+    highlight: Boolean(p.highlight),
+  }));
+}
 
 export default function Packages() {
+  const { isAdmin, mode } = useAdmin();
+  const editMode = isAdmin && mode === "edit";
+  const { packages, packagesCustomized, refreshSettings } = useSiteSettings();
+
+  const [editing, setEditing] = useState(false);
+  const [descriptionDraft, setDescriptionDraft] = useState("");
+  const [highlightLabelDraft, setHighlightLabelDraft] = useState("");
+  const [drafts, setDrafts] = useState<PackageDraft[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const openEditor = () => {
+    setDescriptionDraft(packages.description);
+    setHighlightLabelDraft(packages.highlightLabel);
+    setDrafts(toDrafts(packages.items));
+    setError(null);
+    setEditing(true);
+  };
+
+  const updateDraft = (idx: number, patch: Partial<PackageDraft>) => {
+    setDrafts((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  };
+
+  const moveDraft = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= drafts.length) return;
+    setDrafts((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  const addDraft = () => {
+    setDrafts((prev) => [
+      ...prev,
+      {
+        name: "New Package",
+        priceNote: "starting from",
+        price: "€100",
+        featuresText: "Creative concept\nVideo shooting & editing",
+        cta: "Book now",
+        highlight: false,
+      },
+    ]);
+  };
+
+  const removeDraft = (idx: number) => {
+    if (drafts.length <= 1) return;
+    setDrafts((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const cleanedItems: PackageItem[] = drafts
+      .map((d) => ({
+        name: d.name.trim(),
+        priceNote: d.priceNote.trim(),
+        price: d.price.trim(),
+        features: d.featuresText
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+        cta: d.cta.trim() || "Book now",
+        highlight: d.highlight,
+      }))
+      .filter((p) => p.name);
+
+    if (cleanedItems.length === 0) {
+      setError("Add at least one package with a name.");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      await saveSiteSetting("packages", {
+        description: descriptionDraft.trim(),
+        highlightLabel: highlightLabelDraft.trim() || "Most popular",
+        items: cleanedItems,
+      });
+      await refreshSettings();
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save packages.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (saving) return;
+    if (!window.confirm("Reset all packages back to defaults?")) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await resetSiteSetting("packages");
+      await refreshSettings();
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset packages.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section id="packages" className={styles.packages}>
       <div className={styles.inner}>
-        <SectionHeading
-          eyebrow={packages.eyebrow}
-          index="05"
-          title={packages.title}
-          description={packages.description}
-        />
+        <div className={styles.headRow}>
+          <SectionHeading
+            eyebrow={staticPackages.eyebrow}
+            index="05"
+            title={staticPackages.title}
+            description={packages.description}
+          />
+          {editMode && !editing && (
+            <button
+              type="button"
+              className={styles.editBtn}
+              onClick={openEditor}
+              data-admin-ui="true"
+            >
+              <Pencil size={14} />
+              <span>Edit packages</span>
+            </button>
+          )}
+        </div>
+
+        {editMode && editing && (
+          <form className={styles.editorCard} onSubmit={handleSave} data-admin-ui="true">
+            <div className={styles.editorMetaRow}>
+              <label className={styles.field}>
+                <span>Section description</span>
+                <input
+                  type="text"
+                  value={descriptionDraft}
+                  onChange={(e) => setDescriptionDraft(e.target.value)}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>Highlight badge text</span>
+                <input
+                  type="text"
+                  value={highlightLabelDraft}
+                  onChange={(e) => setHighlightLabelDraft(e.target.value)}
+                  placeholder="Most popular"
+                />
+              </label>
+            </div>
+
+            <div className={styles.editorGrid}>
+              {drafts.map((d, idx) => (
+                <div key={idx} className={styles.editorItem}>
+                  <div className={styles.editorItemHead}>
+                    <strong>Package #{idx + 1}</strong>
+                    <div className={styles.itemBtns}>
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        disabled={idx === 0}
+                        onClick={() => moveDraft(idx, -1)}
+                        aria-label="Move left"
+                        title="Move left"
+                      >
+                        <ArrowLeft size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        disabled={idx === drafts.length - 1}
+                        onClick={() => moveDraft(idx, 1)}
+                        aria-label="Move right"
+                        title="Move right"
+                      >
+                        <ArrowRight size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className={cx(styles.iconBtn, styles.dangerBtn)}
+                        disabled={drafts.length <= 1}
+                        onClick={() => removeDraft(idx)}
+                        aria-label="Delete package"
+                        title="Delete package"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <label className={styles.field}>
+                    <span>Name</span>
+                    <input
+                      type="text"
+                      value={d.name}
+                      onChange={(e) => updateDraft(idx, { name: e.target.value })}
+                      required
+                    />
+                  </label>
+
+                  <div className={styles.twoCol}>
+                    <label className={styles.field}>
+                      <span>Price note</span>
+                      <input
+                        type="text"
+                        value={d.priceNote}
+                        onChange={(e) => updateDraft(idx, { priceNote: e.target.value })}
+                        placeholder="starting from"
+                      />
+                    </label>
+                    <label className={styles.field}>
+                      <span>Price</span>
+                      <input
+                        type="text"
+                        value={d.price}
+                        onChange={(e) => updateDraft(idx, { price: e.target.value })}
+                        placeholder="€60 – €80"
+                        required
+                      />
+                    </label>
+                  </div>
+
+                  <label className={styles.field}>
+                    <span>Features (one per line)</span>
+                    <textarea
+                      rows={4}
+                      value={d.featuresText}
+                      onChange={(e) => updateDraft(idx, { featuresText: e.target.value })}
+                    />
+                  </label>
+
+                  <div className={styles.twoCol}>
+                    <label className={styles.field}>
+                      <span>Button label</span>
+                      <input
+                        type="text"
+                        value={d.cta}
+                        onChange={(e) => updateDraft(idx, { cta: e.target.value })}
+                        placeholder="Book now"
+                      />
+                    </label>
+                    <label className={styles.checkRow}>
+                      <input
+                        type="checkbox"
+                        checked={d.highlight}
+                        onChange={(e) => updateDraft(idx, { highlight: e.target.checked })}
+                      />
+                      <span>Highlight as popular</span>
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {error && <p className={styles.error}>{error}</p>}
+
+            <div className={styles.editorActions}>
+              <div className={styles.editorLeft}>
+                <button
+                  type="button"
+                  className={styles.ghostBtn}
+                  disabled={saving}
+                  onClick={addDraft}
+                >
+                  <Plus size={13} />
+                  <span>Add package</span>
+                </button>
+                {packagesCustomized && (
+                  <button
+                    type="button"
+                    className={cx(styles.ghostBtn, styles.dangerBtn)}
+                    disabled={saving}
+                    onClick={handleReset}
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset to defaults</span>
+                  </button>
+                )}
+              </div>
+              <div className={styles.editorRight}>
+                <button
+                  type="button"
+                  className={styles.ghostBtn}
+                  disabled={saving}
+                  onClick={() => setEditing(false)}
+                >
+                  <X size={13} />
+                  <span>Cancel</span>
+                </button>
+                <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                  {saving ? <Loader2 size={14} className={styles.spin} /> : <Save size={14} />}
+                  <span>{saving ? "Saving…" : "Save packages"}</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
         <ul className={styles.grid}>
           {packages.items.map((p, i) => (
-            <Reveal as="li" key={p.name} preset="blurUp" delay={i * 0.1} className={styles.cell}>
-              <div className={cx(styles.card, p.highlight && styles.highlight)}>
+            <Reveal
+              as="li"
+              key={`${i}-${p.name}`}
+              preset="blurUp"
+              delay={i * 0.1}
+              className={styles.cell}
+            >
+              <div
+                className={cx(
+                  styles.card,
+                  p.highlight && styles.highlight,
+                  editMode && !editing && styles.cardEditable
+                )}
+              >
                 {p.highlight && (
                   <span className={styles.badge}>
                     <Sparkles aria-hidden /> {packages.highlightLabel}
@@ -33,8 +373,8 @@ export default function Packages() {
                   {p.price}
                 </p>
                 <ul className={styles.features}>
-                  {p.features.map((f) => (
-                    <li key={f}>
+                  {p.features.map((f, fi) => (
+                    <li key={`${fi}-${f}`}>
                       <Check aria-hidden />
                       {f}
                     </li>

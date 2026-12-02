@@ -1,26 +1,63 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAdmin } from "src/components/admin/AdminContext";
+import ImageEditorModal, {
+  type ImageEditorSaveValues,
+} from "src/components/admin/ImageEditorModal";
+import { useSiteImages, type ResolvedGalleryItem } from "src/components/admin/SiteImagesContext";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { site } from "src/data/site";
-import { asset } from "src/lib/asset";
+import {
+  deleteGalleryItem,
+  reorderGalleryItems,
+  replaceGalleryItem,
+  updateGalleryItem,
+  uploadGalleryItem,
+} from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import { ease } from "src/lib/motion";
 import styles from "./Gallery.module.less";
 
 const { gallery } = site;
-const items = gallery.items;
 
 export default function Gallery() {
+  const { isAdmin, mode } = useAdmin();
+  const editMode = isAdmin && mode === "edit";
+  const { gallery: items, ensureGallerySeeded, refreshImages } = useSiteImages();
+
   const [open, setOpen] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [dropId, setDropId] = useState<string | null>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const replaceInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
   const isOpen = open !== null;
   const dialogRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
   const step = useCallback(
-    (dir: 1 | -1) => setOpen((i) => (i === null ? i : (i + dir + items.length) % items.length)),
-    []
+    (dir: 1 | -1) =>
+      setOpen((i) =>
+        i === null || items.length === 0 ? null : (i + dir + items.length) % items.length
+      ),
+    [items.length]
   );
 
   // Lock scroll while open and hand focus back to the photo that opened the lightbox.
@@ -57,29 +94,276 @@ export default function Gallery() {
     return () => window.removeEventListener("keydown", onKey);
   }, [isOpen, step]);
 
-  const current = open === null ? null : items[open];
+  const handleUploadNew = async (fileList: FileList | null) => {
+    if (!fileList?.length) return;
+    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) return;
+    setUploading(true);
+    try {
+      await ensureGallerySeeded();
+      for (const file of files) {
+        await uploadGalleryItem({ file, caption: "" });
+      }
+      await refreshImages();
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleReplace = async (item: ResolvedGalleryItem, file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    setBusyId(item.id);
+    try {
+      await ensureGallerySeeded();
+      await replaceGalleryItem(item.id, file);
+      await refreshImages();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleMove = async (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= items.length) return;
+    setBusyId(items[index].id);
+    try {
+      await ensureGallerySeeded();
+      const next = [...items];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      await reorderGalleryItems(next.map((m, pos) => ({ id: m.id, position: pos })));
+      await refreshImages();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleVisible = async (item: ResolvedGalleryItem) => {
+    setBusyId(item.id);
+    try {
+      await ensureGallerySeeded();
+      await updateGalleryItem(item.id, { visible: !item.visible });
+      await refreshImages();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (item: ResolvedGalleryItem) => {
+    if (!window.confirm(`Remove "${item.caption || "this photo"}" from the gallery?`)) return;
+    setBusyId(item.id);
+    try {
+      await ensureGallerySeeded();
+      await deleteGalleryItem(item.id);
+      await refreshImages();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveEditor = async (item: ResolvedGalleryItem, values: ImageEditorSaveValues) => {
+    await ensureGallerySeeded();
+    await updateGalleryItem(item.id, {
+      alt: values.alt,
+      caption: values.caption ?? item.caption,
+      wide: values.wide ?? item.wide,
+      focalX: values.focalX,
+      focalY: values.focalY,
+      scale: values.scale,
+    });
+    await refreshImages();
+  };
+
+  const handleResetItemImage = async (item: ResolvedGalleryItem) => {
+    await ensureGallerySeeded();
+    await updateGalleryItem(item.id, {
+      resetImage: true,
+      focalX: 50,
+      focalY: 50,
+      scale: 1,
+    });
+    await refreshImages();
+  };
+
+  const current = open === null ? null : (items[open] ?? null);
+  const editingItem = editingItemId ? (items.find((i) => i.id === editingItemId) ?? null) : null;
 
   // The strip is rendered twice so the loop can wrap seamlessly; the copy is hidden from AT.
   const row = (copy: boolean) => (
     <ul className={styles.row} aria-hidden={copy || undefined}>
-      {items.map((p, i) => (
-        <li key={p.src} className={cx(styles.item, p.wide && styles.wide)}>
-          <figure>
-            <button
-              type="button"
-              className={styles.photo}
-              onClick={(e) => {
-                openerRef.current = e.currentTarget;
-                setOpen(i);
+      {items.map((p, i) => {
+        const isBusy = busyId === p.id;
+        return (
+          <li
+            key={p.id}
+            className={cx(styles.item, p.wide && styles.wide, !p.visible && styles.itemHidden)}
+          >
+            <figure>
+              <button
+                type="button"
+                className={cx(
+                  styles.photo,
+                  editMode && styles.photoEditable,
+                  dropId === p.id && styles.photoDropActive
+                )}
+                onClick={(e) => {
+                  if (editMode) {
+                    setEditingItemId(p.id);
+                    return;
+                  }
+                  openerRef.current = e.currentTarget;
+                  setOpen(i);
+                }}
+                onDragOver={(e) => {
+                  if (!editMode) return;
+                  e.preventDefault();
+                  setDropId(p.id);
+                }}
+                onDragLeave={() => setDropId((prev) => (prev === p.id ? null : prev))}
+                onDrop={(e) => {
+                  if (!editMode) return;
+                  e.preventDefault();
+                  setDropId(null);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleReplace(p, file);
+                }}
+                tabIndex={copy ? -1 : undefined}
+              >
+                <img
+                  src={p.src}
+                  alt={copy ? "" : p.alt}
+                  loading="lazy"
+                  style={{
+                    objectPosition: `${p.focalX}% ${p.focalY}%`,
+                    ...(p.scale !== 1
+                      ? {
+                          transform: `scale(${p.scale})`,
+                          transformOrigin: `${p.focalX}% ${p.focalY}%`,
+                        }
+                      : {}),
+                  }}
+                />
+                {editMode && !p.visible && <span className={styles.draftBadge}>Hidden</span>}
+                {isBusy && (
+                  <div className={styles.busyOverlay}>
+                    <Loader2 size={22} className={styles.spin} />
+                    <span>Updating…</span>
+                  </div>
+                )}
+              </button>
+              <figcaption>{p.caption || (editMode ? "Untitled photo" : "")}</figcaption>
+
+              {editMode && !copy && (
+                <div className={styles.editControls} data-admin-ui="true">
+                  <button
+                    type="button"
+                    className={styles.ctrlBtn}
+                    disabled={i === 0 || isBusy}
+                    onClick={() => handleMove(i, -1)}
+                    aria-label="Move left"
+                    title="Move left"
+                  >
+                    <ArrowLeft size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ctrlBtn}
+                    disabled={i === items.length - 1 || isBusy}
+                    onClick={() => handleMove(i, 1)}
+                    aria-label="Move right"
+                    title="Move right"
+                  >
+                    <ArrowRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ctrlBtn}
+                    disabled={isBusy}
+                    onClick={() => replaceInputs.current[p.id]?.click()}
+                    aria-label="Replace photo"
+                    title="Replace photo (or drop image)"
+                  >
+                    <RefreshCw size={13} />
+                  </button>
+                  <input
+                    ref={(el) => {
+                      replaceInputs.current[p.id] = el;
+                    }}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleReplace(p, f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={styles.ctrlBtn}
+                    disabled={isBusy}
+                    onClick={() => setEditingItemId(p.id)}
+                    aria-label="Edit photo framing and caption"
+                    title="Edit framing, caption & layout"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ctrlBtn}
+                    disabled={isBusy}
+                    onClick={() => handleToggleVisible(p)}
+                    aria-label={p.visible ? "Hide photo" : "Show photo"}
+                    title={p.visible ? "Hide" : "Show"}
+                  >
+                    {p.visible ? <Eye size={13} /> : <EyeOff size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    className={cx(styles.ctrlBtn, styles.dangerBtn)}
+                    disabled={isBusy}
+                    onClick={() => handleDelete(p)}
+                    aria-label="Delete photo"
+                    title="Delete"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              )}
+            </figure>
+          </li>
+        );
+      })}
+
+      {editMode && !copy && (
+        <li className={styles.item}>
+          <label className={styles.uploadTile} data-admin-ui="true">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              disabled={uploading}
+              onChange={(e) => {
+                handleUploadNew(e.target.files);
+                e.target.value = "";
               }}
-              tabIndex={copy ? -1 : undefined}
-            >
-              <img src={asset(p.src)} alt={copy ? "" : p.alt} loading="lazy" />
-            </button>
-            <figcaption>{p.caption}</figcaption>
-          </figure>
+            />
+            {uploading ? (
+              <>
+                <Loader2 size={24} className={styles.spin} />
+                <span>Uploading…</span>
+              </>
+            ) : (
+              <>
+                <Upload size={22} />
+                <strong>Add gallery photo</strong>
+                <span>Click to upload one or more images</span>
+              </>
+            )}
+          </label>
         </li>
-      ))}
+      )}
     </ul>
   );
 
@@ -92,12 +376,35 @@ export default function Gallery() {
           title={gallery.title}
           description={gallery.description}
         />
+        {editMode && (
+          <label className={styles.addPhotoBtn} data-admin-ui="true">
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              disabled={uploading}
+              onChange={(e) => {
+                handleUploadNew(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            {uploading ? <Loader2 size={15} className={styles.spin} /> : <Plus size={15} />}
+            <span>{uploading ? "Uploading…" : "Add gallery photo"}</span>
+          </label>
+        )}
       </div>
 
-      <Reveal className={styles.marquee}>
-        <div className={cx(styles.track, open !== null && styles.paused)}>
+      <Reveal className={cx(styles.marquee, editMode && styles.editMarquee)}>
+        <div
+          className={cx(
+            styles.track,
+            (open !== null || editMode) && styles.paused,
+            editMode && styles.editTrack
+          )}
+        >
           {row(false)}
-          {row(true)}
+          {!editMode && row(true)}
         </div>
       </Reveal>
 
@@ -116,14 +423,14 @@ export default function Gallery() {
             onClick={() => setOpen(null)}
           >
             <motion.figure
-              key={current.src}
+              key={current.id}
               className={styles.lightboxFigure}
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.35, ease }}
               onClick={(e) => e.stopPropagation()}
             >
-              <img src={asset(current.src)} alt={current.alt} />
+              <img src={current.src} alt={current.alt} />
               <figcaption>{current.caption}</figcaption>
             </motion.figure>
             <button
@@ -160,6 +467,28 @@ export default function Gallery() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {editingItem && (
+        <ImageEditorModal
+          title={editingItem.caption || "Gallery photo"}
+          src={editingItem.src}
+          aspectRatio={editingItem.wide ? "4 / 3" : "3 / 4"}
+          initialAlt={editingItem.alt}
+          initialFocalX={editingItem.focalX}
+          initialFocalY={editingItem.focalY}
+          initialScale={editingItem.scale}
+          showCaption
+          initialCaption={editingItem.caption}
+          showWideToggle
+          initialWide={editingItem.wide}
+          canReset={editingItem.hasCustomFile && editingItem.hasFallback}
+          resetLabel="Revert to default photo"
+          onReplaceFile={(file) => handleReplace(editingItem, file)}
+          onSave={(values) => handleSaveEditor(editingItem, values)}
+          onReset={() => handleResetItemImage(editingItem)}
+          onClose={() => setEditingItemId(null)}
+        />
+      )}
     </section>
   );
 }
