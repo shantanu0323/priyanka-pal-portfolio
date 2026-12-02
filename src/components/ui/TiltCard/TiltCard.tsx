@@ -19,7 +19,7 @@ export default function TiltCard({ children, className, maxTilt = 8 }: Props) {
   const rotateY = useSpring(useTransform(px, [0, 1], [-maxTilt, maxTilt]), springCfg);
   const spotX = useTransform(px, (v) => `${v * 100}%`);
   const spotY = useTransform(py, (v) => `${v * 100}%`);
-  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX} ${spotY}, rgba(218, 249, 75, 0.14), transparent 60%)`;
+  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX} ${spotY}, rgba(206, 89, 59, 0.14), transparent 60%)`;
 
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const rect = ref.current?.getBoundingClientRect();

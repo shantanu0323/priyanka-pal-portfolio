@@ -47,12 +47,16 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(180deg, transparent 30%, fade(@navy-ink, 92%) 100%);
+    background: linear-gradient(
+      180deg,
+      transparent 34%,
+      color-mix(in srgb, var(--c-ink-deep) 88%, transparent) 100%
+    );
   }
 
   &:hover img,
   &:focus-visible img {
-    transform: scale(1.06);
+    transform: scale(1.05);
   }
 }
 
@@ -64,14 +68,16 @@
   justify-content: flex-end;
   gap: @space-1;
   padding: @space-5;
+  color: var(--c-on-dark);
 
   h3 {
-    font-size: 24px;
+    font-size: 26px;
+    color: var(--c-on-dark);
   }
 
   p {
     font-size: 14px;
-    color: @text-muted;
+    color: color-mix(in srgb, var(--c-on-dark) 82%, transparent);
   }
 }
 
@@ -84,9 +90,9 @@
   li {
     padding: 4px 12px;
     border-radius: @radius-pill;
-    background: @pear;
-    color: @text-on-pear;
-    font-family: @font-mono;
+    background: var(--c-cream);
+    color: var(--c-ink);
+    font-family: @font-body;
     font-size: 12px;
     font-weight: 600;
   }
@@ -101,7 +107,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: fade(@navy-ink, 55%);
+  background: color-mix(in srgb, var(--c-cream) 90%, transparent);
+  color: var(--c-ink);
   backdrop-filter: blur(8px);
   transition:
     background @duration @ease-out,
@@ -114,8 +121,8 @@
   }
 
   .card:hover & {
-    background: @pear;
-    color: @text-on-pear;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
     transform: rotate(45deg);
   }
 }

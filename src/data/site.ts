@@ -7,8 +7,16 @@ export type Reel = {
   title: string;
   brand?: string;
   caption: string;
+  meta?: string;
+  photo: Photo;
 };
 export type Stat = { value: number; decimals?: number; suffix?: string; label: string };
+export type ProcessStep = {
+  step: string;
+  title: string;
+  timing: string;
+  description: string;
+};
 export type Brand = {
   name: string;
   type: string;
@@ -87,7 +95,7 @@ export const site = {
       height: 630,
       alt: "Priyanka Pal in Petra, Jordan",
     },
-    themeColor: "#092742",
+    themeColor: "#faf2e6",
   },
   name: { first: "Priyanka", last: "Pal" },
   email,
@@ -97,8 +105,8 @@ export const site = {
   nav: {
     links: [
       { label: "About", href: "#about" },
-      { label: "Reels", href: "#reels" },
       { label: "Gallery", href: "#gallery" },
+      { label: "Reels", href: "#reels" },
       { label: "Stats", href: "#stats" },
       { label: "Packages", href: "#packages" },
       { label: "Contact", href: "#contact" },
@@ -154,35 +162,48 @@ export const site = {
   reels: {
     eyebrow: "Work",
     title: "Reels & recent work",
-    description: "A few recent collaborations and favourites. Tap any reel to play it right here.",
+    description:
+      "A few recent collaborations and favourites — open any card to watch on Instagram.",
     items: [
       {
         code: "DNqd3moI7ve",
         kind: "reel",
         title: "Tossakan Berlin",
         brand: "Thai restaurant",
-        caption: "A Thai feast that got saved 574 times.",
+        meta: "Reel · 574 saves",
+        caption:
+          "A Thai feast that got saved 574 times — bold curries, sharing plates, and a warm date-night pick.",
+        photo: photos.tossakan,
       },
       {
         code: "DNdsZqSsUb6",
         kind: "reel",
         title: "District Mot",
         brand: "Street food event",
-        caption: "Vietnamese street food night, with @berlineatinerary.",
+        meta: "Reel · 11.3K reach",
+        caption:
+          "Vietnamese street food night in Berlin with @berlineatinerary — lantern light and table energy.",
+        photo: photos.districtMot,
       },
       {
         code: "DN3Z9A12FiE",
         kind: "p",
         title: "Upper Grill Bar",
         brand: "Pizza & drinks",
-        caption: "Thin-crust pizza and summer spritzes.",
+        meta: "Post · 7.7K reach",
+        caption:
+          "Thin-crust pizza and golden-hour summer spritzes — an easy Berlin weekend table worth saving.",
+        photo: photos.upperGrill,
       },
       {
         code: "Dfe8ZiSsPFS",
         kind: "reel",
         title: "Diwali fit check",
         brand: "Lifestyle",
-        caption: "A festive transition reel — lifestyle content, my way.",
+        meta: "Reel · Lifestyle",
+        caption:
+          "A festive transition reel — dressing up for Diwali and bringing colour and personal style to the feed.",
+        photo: photos.petra,
       },
     ] satisfies Reel[],
     more: { label: "See more on Instagram", href: instagram },
@@ -219,6 +240,46 @@ export const site = {
       { value: 490, label: "Followers" },
     ] satisfies Stat[],
     note: "Monthly averages · updated 2025",
+  },
+
+  process: {
+    eyebrow: "Process",
+    title: "How we work",
+    titleAccent: "together",
+    description:
+      "A simple, collaborative workflow designed for restaurants, boutique hotels and travel brands — zero agency bloat, honest storytelling.",
+    highlights: ["48–72h delivery", "Berlin & EU travel", "Optional raw UGC"],
+    cta: { label: "Start a brief", href: "#contact" },
+    steps: [
+      {
+        step: "01",
+        title: "Brief & creative direction",
+        timing: "Day 1",
+        description:
+          "We align on your goals, audience, key talking points, and visual vibe — I put together a focused shot list and hook ideas before shoot day.",
+      },
+      {
+        step: "02",
+        title: "On-site or product shoot",
+        timing: "Shoot day",
+        description:
+          "Whether visiting your Berlin restaurant, checking into your hotel, or shooting a shipped product, I capture natural light, motion, and authentic atmosphere.",
+      },
+      {
+        step: "03",
+        title: "Edit, grade & review",
+        timing: "48–72 hours",
+        description:
+          "You receive colour-graded cuts, pacing tailored for retention, and draft captions with one round of light revisions included.",
+      },
+      {
+        step: "04",
+        title: "Publish & usage delivery",
+        timing: "Go live",
+        description:
+          "Scheduled to publish at peak engagement — with clean exports and optional paid-ad usage rights or raw clips for your own channels.",
+      },
+    ] satisfies ProcessStep[],
   },
 
   brands: {

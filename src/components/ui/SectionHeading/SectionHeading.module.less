@@ -22,20 +22,21 @@
 }
 
 .index {
-  color: @text-subtle;
+  color: var(--c-ink-subtle);
 }
 
 .rule {
   width: 32px;
   height: 1px;
-  background: @pear;
+  background: var(--c-highlight);
 }
 
 .title {
   font-size: clamp(36px, 5.6vw, 64px);
+  font-weight: 400;
 
   em {
-    font-style: normal;
+    font-style: italic;
     .pear-text();
   }
 }

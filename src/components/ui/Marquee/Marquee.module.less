@@ -31,21 +31,21 @@
   gap: @space-6;
   padding-right: @space-6;
   font-family: @font-display;
-  font-size: clamp(22px, 3vw, 34px);
-  font-weight: 500;
-  color: @text-subtle;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 400;
+  color: color-mix(in srgb, var(--c-on-dark) 84%, transparent);
   white-space: nowrap;
   transition: color @duration @ease-out;
 
   &:hover {
-    color: @ghost;
+    color: var(--c-cream);
   }
 }
 
 .star {
-  width: 20px;
-  height: 20px;
-  color: @pear;
+  width: 18px;
+  height: 18px;
+  color: var(--c-accent);
 }
 
 @keyframes scroll {

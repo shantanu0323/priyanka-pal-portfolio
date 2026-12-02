@@ -633,7 +633,7 @@ export default function VideoCarousels() {
       <div className={styles.head}>
         <SectionHeading
           eyebrow="Destinations"
-          index="02"
+          index="03"
           title="Stories by location"
           description="Curated reels and frames grouped by destination — tap any video to play."
         />

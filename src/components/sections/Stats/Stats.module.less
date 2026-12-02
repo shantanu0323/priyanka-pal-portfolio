@@ -47,13 +47,16 @@
 }
 
 .featured {
-  background: @pear;
-  border-color: @pear;
-  color: @text-on-pear;
+  background: var(--c-ink);
+  border-color: var(--c-ink);
+  color: var(--c-on-dark);
 
-  .icon,
+  .icon {
+    color: var(--c-highlight);
+  }
+
   .label {
-    color: fade(@navy-ink, 70%);
+    color: color-mix(in srgb, var(--c-on-dark) 80%, transparent);
   }
 }
 
@@ -61,28 +64,27 @@
   width: 22px;
   height: 22px;
   margin-bottom: @space-4;
-  color: @pear;
+  color: var(--c-accent);
 }
 
 .value {
   font-family: @font-display;
   font-size: clamp(40px, 6vw, 64px);
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
 }
 
 .label {
   font-size: 14px;
-  color: @text-muted;
+  color: var(--c-ink-muted);
 }
 
 .note {
   margin-top: @space-5;
-  font-family: @font-mono;
-  font-size: 12px;
-  color: @text-subtle;
-  letter-spacing: 0.06em;
+  font-family: @font-body;
+  font-size: 13px;
+  color: var(--c-ink-subtle);
 }
 
 .headRow {

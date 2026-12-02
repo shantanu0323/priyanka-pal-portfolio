@@ -105,13 +105,12 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: @radius-pill;
-  background: fade(@pear, 14%);
-  border: 1px solid fade(@pear, 32%);
-  color: @pear;
-  font-family: @font-mono;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  background: fade(@berry, 10%);
+  border: 1px solid fade(@berry, 26%);
+  color: @berry;
+  font-family: @font-body;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .groupSub {
@@ -184,7 +183,7 @@
   flex-direction: column;
   border-radius: @radius-lg;
   overflow: hidden;
-  background: @navy-ink;
+  background: @cypress-deep;
   border: 1px solid @border;
   transition:
     transform 0.35s @ease-out,
@@ -193,8 +192,8 @@
 
   &:hover {
     transform: translateY(-4px);
-    border-color: fade(@pear, 40%);
-    box-shadow: 0 24px 50px -20px fade(#000, 65%);
+    border-color: fade(@berry, 45%);
+    box-shadow: @shadow-lg;
   }
 
   &:not(.cardPlaying):hover .media {
@@ -258,7 +257,7 @@
 .mediaFrame {
   position: relative;
   aspect-ratio: 9 / 16;
-  background: @navy-ink;
+  background: @cypress-deep;
   overflow: hidden;
   cursor: pointer;
 
@@ -268,7 +267,7 @@
     position: absolute;
     inset: 0 0 auto 0;
     height: 24%;
-    background: linear-gradient(to bottom, fade(@navy-ink, 45%), transparent);
+    background: linear-gradient(to bottom, fade(@cypress-deep, 45%), transparent);
     pointer-events: none;
     z-index: 1;
   }
@@ -289,11 +288,11 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  border: 1px solid fade(@ghost, 35%);
-  background: fade(@ghost, 14%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: @ghost;
+  border: 1px solid fade(@on-dark, 45%);
+  background: fade(@cypress-deep, 45%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: @on-dark;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -321,15 +320,14 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: @radius-pill;
-  background: fade(@navy-ink, 65%);
+  background: fade(@cypress-deep, 72%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid fade(@ghost, 18%);
-  font-family: @font-mono;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: @pear;
+  border: 1px solid fade(@on-dark, 22%);
+  font-family: @font-body;
+  font-size: 11px;
+  font-weight: 600;
+  color: @on-dark;
   z-index: 3;
   opacity: 0;
   transform: translateY(-4px);
@@ -343,7 +341,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: @pear;
+  background: @honey;
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -354,11 +352,11 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 1px solid fade(@ghost, 24%);
-  background: fade(@navy-ink, 62%);
+  border: 1px solid fade(@on-dark, 28%);
+  background: fade(@cypress-deep, 68%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: @ghost;
+  color: @on-dark;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -374,9 +372,9 @@
   .focus-ring();
 
   &:hover {
-    background: @pear;
-    border-color: @pear;
-    color: @text-on-pear;
+    background: @berry;
+    border-color: @berry;
+    color: @on-berry;
   }
 }
 
@@ -435,8 +433,8 @@
   padding: 56px 18px 18px;
   background: linear-gradient(
     to top,
-    fade(@navy-ink, 90%) 0%,
-    fade(@navy-ink, 52%) 55%,
+    fade(@cypress-deep, 88%) 0%,
+    fade(@cypress-deep, 48%) 55%,
     transparent 100%
   );
   z-index: 2;
@@ -448,17 +446,16 @@
   h4 {
     margin: 0 0 4px;
     font-family: @font-display;
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 400;
     line-height: 1.2;
-    letter-spacing: -0.01em;
-    color: @ghost;
+    color: @on-dark;
   }
 
   p {
     margin: 0;
     font-size: 13px;
-    color: fade(@ghost, 78%);
+    color: fade(@on-dark, 82%);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 2;

@@ -18,7 +18,7 @@
 
 .media {
   position: relative;
-  width: min(100%, 420px);
+  width: min(100%, 480px);
   margin-inline: auto;
   padding-bottom: @space-7;
 }
@@ -48,7 +48,8 @@
 .polaroid {
   position: relative;
   padding: 8px 8px 28px;
-  background: @ghost;
+  background: @cream;
+  border: 1px solid @border;
   border-radius: @radius-sm;
   box-shadow: @shadow-lg;
   transform: rotate(6deg);
@@ -71,15 +72,16 @@
   display: flex;
   flex-direction: column;
   gap: @space-4;
-  color: @text-muted;
+  color: var(--c-ink-muted);
   font-size: 17px;
 }
 
 .lead {
-  color: @text;
+  color: var(--c-ink);
   font-family: @font-display;
-  font-size: clamp(20px, 2.2vw, 24px);
-  line-height: 1.4;
+  font-size: clamp(22px, 2.3vw, 26px);
+  font-weight: 400;
+  line-height: 1.38;
 }
 
 .quote {
@@ -88,18 +90,20 @@
   gap: @space-3;
   margin: @space-6 0;
   padding: @space-4 @space-5;
-  border-left: 3px solid @pear;
+  border-left: 3px solid var(--c-highlight);
   border-radius: 0 @radius-md @radius-md 0;
-  background: fade(@pear, 6%);
+  background: var(--c-linen);
   font-family: @font-display;
-  font-size: 20px;
-  font-weight: 500;
+  font-style: italic;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--c-ink);
 
   svg {
     flex-shrink: 0;
     width: 22px;
     height: 22px;
-    color: @pear;
+    color: var(--c-highlight);
   }
 }
 

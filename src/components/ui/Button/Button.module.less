@@ -7,9 +7,9 @@
   gap: @space-3;
   border: 1px solid transparent;
   border-radius: @radius-pill;
-  font-family: @font-display;
+  font-family: @font-body;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   cursor: pointer;
   overflow: hidden;
   isolation: isolate;
@@ -50,45 +50,46 @@
 }
 
 .primary {
-  background: @pear;
-  color: @text-on-pear;
-  box-shadow: 0 10px 30px -12px fade(@pear, 70%);
+  background: var(--c-ink);
+  color: var(--c-on-dark);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--c-ink) 45%, transparent);
 
   &::before {
-    background: @ghost;
+    background: var(--c-accent);
   }
 
   &:hover {
-    box-shadow: 0 16px 40px -12px fade(@pear, 85%);
+    color: var(--c-on-accent);
+    box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--c-accent) 45%, transparent);
   }
 }
 
 .ghost {
-  background: @surface;
-  color: @text;
-  border-color: @border;
+  background: var(--c-cream);
+  color: var(--c-ink);
+  border-color: var(--c-border);
 
   &::before {
-    background: @surface-hover;
+    background: var(--c-linen);
   }
 
   &:hover {
-    border-color: @border-strong;
+    border-color: var(--c-border-strong);
   }
 }
 
 .outline {
   background: transparent;
-  color: @pear;
-  border-color: fade(@pear, 45%);
+  color: var(--c-accent);
+  border-color: var(--c-accent-border);
 
   &::before {
-    background: @pear;
+    background: var(--c-accent);
   }
 
   &:hover {
-    color: @text-on-pear;
-    border-color: @pear;
+    color: var(--c-on-accent);
+    border-color: var(--c-accent);
   }
 }
 

@@ -46,19 +46,55 @@
 }
 
 .highlight {
-  background: linear-gradient(170deg, fade(@pear, 16%) 0%, fade(@pear, 4%) 100%);
-  border-color: fade(@pear, 55%);
-  box-shadow: @glow-pear;
+  background: var(--c-ink);
+  border-color: var(--c-ink);
+  color: var(--c-on-dark);
+  box-shadow: @shadow-lg;
 
   &:hover {
-    border-color: @pear;
+    border-color: var(--c-accent);
+  }
+
+  .name {
+    color: var(--c-on-dark);
+  }
+
+  .price {
+    color: var(--c-on-dark);
+
+    small {
+      color: color-mix(in srgb, var(--c-on-dark) 72%, transparent);
+    }
+  }
+
+  .features {
+    border-top-color: color-mix(in srgb, var(--c-on-dark) 18%, transparent);
+    color: color-mix(in srgb, var(--c-on-dark) 84%, transparent);
+
+    svg {
+      color: var(--c-accent);
+    }
+  }
+
+  .button {
+    background: var(--c-on-dark);
+    color: var(--c-ink);
+    box-shadow: none;
+
+    &::before {
+      background: var(--c-accent);
+    }
+
+    &:hover {
+      color: var(--c-on-accent);
+    }
   }
 
   .from(@bp-lg; {
-    transform: translateY(-12px);
+    transform: translateY(-10px);
 
     &:hover {
-      transform: translateY(-18px);
+      transform: translateY(-14px);
     }
   });
 }
@@ -72,13 +108,11 @@
   gap: 6px;
   padding: 4px 12px;
   border-radius: @radius-pill;
-  background: @pear;
-  color: @text-on-pear;
-  font-family: @font-mono;
-  font-size: 11px;
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  font-family: @font-body;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 
   svg {
     width: 12px;
@@ -87,29 +121,23 @@
 }
 
 .name {
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .price {
   display: flex;
   flex-direction: column;
   font-family: @font-display;
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 36px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 
   small {
-    font-family: @font-mono;
-    font-size: 11px;
-    font-weight: 400;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-family: @font-body;
+    font-size: 12px;
+    font-weight: 500;
     color: @text-subtle;
-  }
-
-  .highlight & {
-    color: @pear;
   }
 }
 
@@ -118,9 +146,9 @@
   flex-direction: column;
   gap: @space-3;
   padding-top: @space-4;
-  border-top: 1px solid @border;
+  border-top: 1px solid var(--c-border);
   font-size: 15px;
-  color: @text-muted;
+  color: var(--c-ink-muted);
 
   li {
     display: flex;
@@ -132,7 +160,7 @@
     width: 18px;
     height: 18px;
     margin-top: 3px;
-    color: @pear;
+    color: var(--c-accent);
   }
 }
 

@@ -1,7 +1,7 @@
 @import "../../../styles/mixins.less";
 
 .footer {
-  border-top: 1px solid @border;
+  border-top: 1px solid var(--c-border);
 }
 
 .inner {
@@ -11,7 +11,7 @@
   gap: @space-4;
   padding-block: @space-6;
   font-size: 14px;
-  color: @text-subtle;
+  color: var(--c-ink-subtle);
 
   .from(@bp-sm; {
     flex-direction: row;
@@ -33,7 +33,7 @@
     .focus-ring();
 
     &:hover {
-      color: @pear;
+      color: var(--c-accent);
     }
   }
 

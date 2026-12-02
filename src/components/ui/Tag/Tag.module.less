@@ -3,11 +3,12 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 6px 14px;
   border-radius: @radius-pill;
-  font-family: @font-mono;
-  font-size: 12px;
-  line-height: 1.4;
+  font-family: @font-body;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
   white-space: nowrap;
   transition:
     background @duration @ease-out,
@@ -16,18 +17,18 @@
 }
 
 .default {
-  color: @text-muted;
-  background: @surface;
-  border: 1px solid @border;
+  color: var(--c-ink-muted);
+  background: var(--c-cream);
+  border: 1px solid var(--c-border);
 
   &:hover {
-    color: @text;
-    border-color: @border-strong;
+    color: var(--c-ink);
+    border-color: var(--c-border-strong);
   }
 }
 
 .pear {
-  color: @pear;
-  background: fade(@pear, 8%);
-  border: 1px solid fade(@pear, 30%);
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-accent-border);
 }
