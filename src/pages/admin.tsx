@@ -122,7 +122,12 @@ export default function AdminDashboard() {
           <div className={styles.stateCard}>
             <p>
               Admin access is protected by <strong>Cloudflare Access</strong>. Sign in with an
-              authorized email to manage media and site feedback.
+              authorized email to manage media and site feedback.{" "}
+              {typeof window !== "undefined" &&
+                (window.location.hostname === "localhost" ||
+                  window.location.hostname === "127.0.0.1") && (
+                  <a href="/api/dev-login">Sign in (local dev)</a>
+                )}
             </p>
           </div>
         ) : (

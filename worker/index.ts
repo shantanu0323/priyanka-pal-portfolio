@@ -66,9 +66,11 @@ function getAdminEmail(request: Request, env: Env, allowCookieHint = false): str
   const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email")?.trim().toLowerCase();
   const url = new URL(request.url);
   const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  const cookieHeader = request.headers.get("cookie") || "";
+  const localLoggedOut = isLocal && /(?:^|;\s*)dev_admin_logged_out=1(?:;|$)/.test(cookieHeader);
   const candidate =
     cfEmail ||
-    (isLocal ? env.DEV_ADMIN_EMAIL?.trim().toLowerCase() : undefined) ||
+    (isLocal && !localLoggedOut ? env.DEV_ADMIN_EMAIL?.trim().toLowerCase() : undefined) ||
     (allowCookieHint ? decodeCfAccessCookieEmail(request) : null);
   return isAllowedEmail(candidate ?? null, env);
 }
@@ -690,6 +692,37 @@ const worker = {
       if (path === "/api/me" && request.method === "GET") {
         const email = getAdminEmail(request, env, true);
         return json({ isAdmin: Boolean(email), email }, 200, { "cache-control": "no-store" });
+      }
+
+      if (path === "/api/logout" && request.method === "GET") {
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        if (isLocal) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: "/",
+              "set-cookie": "dev_admin_logged_out=1; Path=/; HttpOnly; SameSite=Lax",
+              "cache-control": "no-store",
+            },
+          });
+        }
+        return new Response(null, {
+          status: 302,
+          headers: { location: "/cdn-cgi/access/logout", "cache-control": "no-store" },
+        });
+      }
+
+      if (path === "/api/dev-login" && request.method === "GET") {
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        if (!isLocal) return new Response("Not Found", { status: 404 });
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: "/admin",
+            "set-cookie": "dev_admin_logged_out=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
+            "cache-control": "no-store",
+          },
+        });
       }
 
       if (path === "/api/content" && request.method === "GET") {

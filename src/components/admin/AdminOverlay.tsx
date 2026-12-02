@@ -1,4 +1,4 @@
-import { Check, Eye, LayoutDashboard, MessageSquarePlus, Pencil, X } from "lucide-react";
+import { Check, Eye, LayoutDashboard, LogOut, MessageSquarePlus, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -292,12 +292,22 @@ export default function AdminOverlay() {
               <LayoutDashboard size={14} />
               <span>Dashboard</span>
             </Link>
+            <a href="/api/logout" className={styles.link} title="Sign out of admin mode">
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </a>
           </>
         ) : (
-          <Link href="/" className={styles.link}>
-            <Eye size={14} />
-            <span>Back to live site</span>
-          </Link>
+          <>
+            <Link href="/" className={styles.link}>
+              <Eye size={14} />
+              <span>Back to live site</span>
+            </Link>
+            <a href="/api/logout" className={styles.link} title="Sign out of admin mode">
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </a>
+          </>
         )}
       </nav>
     </>
