@@ -392,6 +392,55 @@
   }
 }
 
+.googleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: @space-3;
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: @radius-pill;
+  border: 1px solid @border-strong;
+  background: @ghost;
+  color: @navy-ink;
+  font-family: @font-body;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 0.15s @ease-out,
+    box-shadow 0.15s @ease-out;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px -10px fade(#000, 60%);
+  }
+}
+
+.passcodeDetails {
+  border-top: 1px solid @border;
+  padding-top: @space-3;
+
+  summary {
+    font-family: @font-mono;
+    font-size: 11px;
+    color: @text-subtle;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      color: @text-muted;
+    }
+  }
+}
+
+.passcodeForm {
+  display: flex;
+  flex-direction: column;
+  gap: @space-3;
+  margin-top: @space-3;
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

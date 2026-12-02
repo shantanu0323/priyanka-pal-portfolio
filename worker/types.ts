@@ -80,7 +80,12 @@ export interface Env {
   MEDIA: R2Bucket;
   /** Simple shared admin passcode (set via `wrangler secret put ADMIN_PASSWORD`). */
   ADMIN_PASSWORD?: string;
-  /** Comma-separated allowlist of admin emails. If omitted, any Cloudflare Access user is allowed. */
+  /** Google OAuth credentials (set via `wrangler secret put GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`). */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /** Optional dedicated HMAC secret for session cookies (falls back to GOOGLE_CLIENT_SECRET or ADMIN_PASSWORD). */
+  SESSION_SECRET?: string;
+  /** Comma-separated allowlist of admin emails. */
   ALLOWED_ADMIN_EMAILS?: string;
   /** Local dev only: set in .dev.vars to test admin mode locally without Cloudflare Access. */
   DEV_ADMIN_EMAIL?: string;

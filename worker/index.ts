@@ -34,7 +34,19 @@ function getExtension(filename: string, mime: string, fallback: string): string 
 }
 
 const SESSION_COOKIE = "pib_admin_session";
+const OAUTH_STATE_COOKIE = "pib_oauth_state";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+
+function getSessionSecret(env: Env): string | null {
+  return env.SESSION_SECRET || env.GOOGLE_CLIENT_SECRET || env.ADMIN_PASSWORD || null;
+}
+
+function getCookie(request: Request, name: string): string | null {
+  const cookieHeader = request.headers.get("cookie");
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
 
 async function signSessionToken(email: string, exp: number, secret: string): Promise<string> {
   const payload = `${email}|${exp}`;
@@ -53,22 +65,20 @@ async function signSessionToken(email: string, exp: number, secret: string): Pro
 }
 
 async function verifySessionCookie(request: Request, env: Env): Promise<string | null> {
-  const secret = env.ADMIN_PASSWORD;
+  const secret = getSessionSecret(env);
   if (!secret) return null;
-  const cookieHeader = request.headers.get("cookie");
-  if (!cookieHeader) return null;
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
-  if (!match) return null;
+  const raw = getCookie(request, SESSION_COOKIE);
+  if (!raw) return null;
   try {
-    const decoded = atob(decodeURIComponent(match[1]));
+    const decoded = atob(raw);
     const parts = decoded.split("|");
     if (parts.length !== 3) return null;
-    const [email, expStr, sigHex] = parts;
+    const [email, expStr] = parts;
     const exp = Number(expStr);
     if (!email || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return null;
     const expectedToken = await signSessionToken(email, exp, secret);
     if (atob(expectedToken) !== decoded) return null;
-    return email;
+    return isAllowedEmail(email, env);
   } catch {
     return null;
   }
@@ -743,6 +753,112 @@ const worker = {
         return json({ isAdmin: Boolean(email), email }, 200, { "cache-control": "no-store" });
       }
 
+      if (path === "/api/auth/google" && request.method === "GET") {
+        if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: "/admin?error=google_not_configured",
+              "cache-control": "no-store",
+            },
+          });
+        }
+        const state = crypto.randomUUID();
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        const secure = isLocal ? "" : "; Secure";
+        const redirectUri = `${url.origin}/api/auth/google/callback`;
+        const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        authUrl.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
+        authUrl.searchParams.set("redirect_uri", redirectUri);
+        authUrl.searchParams.set("response_type", "code");
+        authUrl.searchParams.set("scope", "openid email profile");
+        authUrl.searchParams.set("prompt", "select_account");
+        authUrl.searchParams.set("state", state);
+
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: authUrl.toString(),
+            "set-cookie": `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax${secure}`,
+            "cache-control": "no-store",
+          },
+        });
+      }
+
+      if (path === "/api/auth/google/callback" && request.method === "GET") {
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+        const secure = isLocal ? "" : "; Secure";
+        const clearState = `${OAUTH_STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure}`;
+
+        const fail = (code: string) =>
+          new Response(null, {
+            status: 302,
+            headers: {
+              location: `/admin?error=${encodeURIComponent(code)}`,
+              "set-cookie": clearState,
+              "cache-control": "no-store",
+            },
+          });
+
+        if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+          return fail("google_not_configured");
+        }
+
+        const code = url.searchParams.get("code");
+        const state = url.searchParams.get("state");
+        const storedState = getCookie(request, OAUTH_STATE_COOKIE);
+        if (!code || !state || !storedState || state !== storedState) {
+          return fail("invalid_state");
+        }
+
+        const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            code,
+            client_id: env.GOOGLE_CLIENT_ID,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: `${url.origin}/api/auth/google/callback`,
+            grant_type: "authorization_code",
+          }),
+        });
+        if (!tokenRes.ok) return fail("token_exchange_failed");
+        const tokenData = (await tokenRes.json()) as { access_token?: string };
+        if (!tokenData.access_token) return fail("token_exchange_failed");
+
+        const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+          headers: { authorization: `Bearer ${tokenData.access_token}` },
+        });
+        if (!userRes.ok) return fail("userinfo_failed");
+        const profile = (await userRes.json()) as { email?: string; email_verified?: boolean };
+        const email = profile.email_verified
+          ? isAllowedEmail(profile.email?.trim().toLowerCase() ?? null, env)
+          : null;
+        if (!email) return fail("unauthorized");
+
+        const secret = getSessionSecret(env);
+        if (!secret) return fail("session_not_configured");
+        const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+        const token = await signSessionToken(email, exp, secret);
+
+        const headers = new Headers({
+          location: "/admin",
+          "cache-control": "no-store",
+        });
+        headers.append("set-cookie", clearState);
+        headers.append(
+          "set-cookie",
+          `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; SameSite=Lax${secure}`
+        );
+        if (isLocal) {
+          headers.append(
+            "set-cookie",
+            "dev_admin_logged_out=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+          );
+        }
+        return new Response(null, { status: 302, headers });
+      }
+
       if (path === "/api/login" && request.method === "POST") {
         const body = (await request.json()) as { password?: string; email?: string };
         const expected = env.ADMIN_PASSWORD;
@@ -752,9 +868,16 @@ const worker = {
         if (!body.password || body.password !== expected) {
           return json({ error: "Incorrect passcode." }, 401);
         }
-        const email = body.email?.trim().toLowerCase() || "priyanka@priyankainberlin.com";
+        const email = isAllowedEmail(
+          body.email?.trim().toLowerCase() || "priyankapal0311@gmail.com",
+          env
+        );
+        if (!email) {
+          return json({ error: "This email is not authorized." }, 403);
+        }
+        const secret = getSessionSecret(env) || expected;
         const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-        const token = await signSessionToken(email, exp, expected);
+        const token = await signSessionToken(email, exp, secret);
         const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
         const secure = isLocal ? "" : "; Secure";
         const headers = new Headers({

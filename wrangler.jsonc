@@ -1,37 +1,35 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "priyanka-pal-portfolio",
-	"main": "worker/index.ts",
-	"compatibility_date": "2026-11-12",
-	"assets": {
-		"directory": "./out",
-		"binding": "ASSETS",
-		"not_found_handling": "404-page",
-		"run_worker_first": [
-			"/api/*",
-			"/media/*"
-		],
-	},
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "priyanka-portfolio-db",
-			"database_id": "af51bcbc-23b8-46fc-939c-c8edf8410d96",
-		},
-	],
-	"r2_buckets": [
-		{
-			"binding": "MEDIA",
-			"bucket_name": "priyanka-portfolio-media",
-		},
-		{
-			"bucket_name": "priyanka-portfolio-media",
-			"binding": "priyanka_portfolio_media",
-			"remote": true
-		},
-	],
-	"vars": {
-		"SITE_ORIGIN": "https://priyankainberlin.com",
-		"PLANE_PROJECT_ID": "0fa875aa-d25a-4383-8940-9164a87b6b30",
-	},
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "priyanka-pal-portfolio",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-12",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/media/*"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "priyanka-portfolio-db",
+      "database_id": "af51bcbc-23b8-46fc-939c-c8edf8410d96",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "priyanka-portfolio-media",
+    },
+    {
+      "bucket_name": "priyanka-portfolio-media",
+      "binding": "priyanka_portfolio_media",
+      "remote": true,
+    },
+  ],
+  "vars": {
+    "SITE_ORIGIN": "https://priyankainberlin.com",
+    "PLANE_PROJECT_ID": "0fa875aa-d25a-4383-8940-9164a87b6b30",
+    "ALLOWED_ADMIN_EMAILS": "priyankapal0311@gmail.com,priyankainberlin@gmail.com,srs.shaan@gmail.com",
+  },
 }
