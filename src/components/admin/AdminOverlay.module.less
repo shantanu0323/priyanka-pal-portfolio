@@ -1,0 +1,272 @@
+@import "src/styles/mixins.less";
+
+.bar {
+  position: fixed;
+  bottom: @space-5;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: @space-1;
+  padding: 6px;
+  border-radius: @radius-pill;
+  background: fade(@navy-ink, 90%);
+  border: 1px solid fade(@pear, 32%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px -12px fade(#000, 75%);
+  max-width: calc(100vw - 24px);
+}
+
+.tab,
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: @radius-pill;
+  background: transparent;
+  color: @text-muted;
+  font-family: @font-mono;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s @ease-out,
+    color 0.2s @ease-out;
+  .focus-ring();
+
+  &:hover {
+    color: @ghost;
+    background: fade(@ghost, 8%);
+  }
+
+  .below(@bp-sm; {
+    padding: 8px 10px;
+    font-size: 11px;
+  });
+}
+
+.tabActive {
+  background: @pear;
+  color: @text-on-pear;
+  font-weight: 600;
+
+  &:hover {
+    background: @pear;
+    color: @text-on-pear;
+  }
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: @radius-pill;
+  background: fade(@navy-ink, 22%);
+  color: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  background: @border-strong;
+  margin-inline: 2px;
+}
+
+.reviewBanner {
+  position: fixed;
+  top: @space-4;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 890;
+  display: inline-flex;
+  align-items: center;
+  gap: @space-2;
+  padding: 8px 16px;
+  border-radius: @radius-pill;
+  background: fade(@pear, 95%);
+  color: @text-on-pear;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px -10px fade(#000, 60%);
+  max-width: calc(100vw - 24px);
+}
+
+.pinLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 850;
+}
+
+.pinAnchor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.pin {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid @navy-ink;
+  background: @pear;
+  color: @text-on-pear;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px fade(#000, 55%);
+  transition: transform 0.2s @ease-out;
+
+  &:hover,
+  &.pinActive {
+    transform: scale(1.12);
+  }
+}
+
+.pinDraft {
+  background: @ghost;
+  color: @navy-ink;
+}
+
+.popover {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, calc(100vw - 32px));
+  padding: @space-4;
+  border-radius: @radius-md;
+  background: fade(@navy-ink, 96%);
+  border: 1px solid fade(@pear, 30%);
+  box-shadow: @shadow-lg;
+  color: @ghost;
+  z-index: 860;
+}
+
+.popoverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: @space-2;
+  margin-bottom: @space-2;
+  font-family: @font-mono;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: @pear;
+}
+
+.popoverNote {
+  margin: 0 0 @space-3;
+  font-size: 14px;
+  line-height: 1.45;
+  color: @ghost;
+  white-space: pre-wrap;
+}
+
+.popoverMeta {
+  display: flex;
+  align-items: center;
+  gap: @space-2;
+  margin-bottom: @space-3;
+  font-family: @font-mono;
+  font-size: 11px;
+  color: @text-subtle;
+}
+
+.planeTag {
+  padding: 2px 7px;
+  border-radius: @radius-pill;
+  background: fade(@pear, 14%);
+  color: @pear;
+}
+
+.iconBtn {
+  border: 0;
+  background: transparent;
+  color: @text-muted;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  &:hover {
+    color: @ghost;
+  }
+}
+
+.textarea {
+  width: 100%;
+  padding: @space-3;
+  border-radius: @radius-sm;
+  border: 1px solid @border-strong;
+  background: fade(@ghost, 5%);
+  color: @ghost;
+  font-family: @font-body;
+  font-size: 14px;
+  resize: vertical;
+  margin-bottom: @space-3;
+
+  &:focus {
+    outline: 2px solid @pear;
+    outline-offset: 1px;
+  }
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: @space-2;
+}
+
+.ghostBtn,
+.primaryBtn,
+.resolveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: @radius-pill;
+  font-family: @font-mono;
+  font-size: 12px;
+  cursor: pointer;
+  border: 0;
+}
+
+.ghostBtn {
+  background: fade(@ghost, 8%);
+  color: @text-muted;
+  &:hover {
+    color: @ghost;
+  }
+}
+
+.primaryBtn,
+.resolveBtn {
+  background: @pear;
+  color: @text-on-pear;
+  font-weight: 600;
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.resolveBtn {
+  width: 100%;
+}

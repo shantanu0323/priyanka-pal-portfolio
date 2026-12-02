@@ -6,7 +6,13 @@ import { join, relative, sep } from "node:path";
 import { site } from "../src/data/site";
 
 const outDir = join(process.cwd(), "out");
-const excluded = new Set(["404.html", "404/index.html", "_not-found.html"]);
+const excluded = new Set([
+  "404.html",
+  "404/index.html",
+  "_not-found.html",
+  "admin.html",
+  "admin/index.html",
+]);
 
 const htmlFiles = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {

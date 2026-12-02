@@ -1,0 +1,687 @@
+import type { Env, ExecutionContext, MediaRow, ReviewRow, SectionRow } from "./types";
+
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+
+function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders },
+  });
+}
+
+function slugify(input: string): string {
+  return (
+    input
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .replace(/[\s_-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "section"
+  );
+}
+
+function getExtension(filename: string, mime: string, fallback: string): string {
+  const match = filename.match(/\.([a-zA-Z0-9]{2,5})$/);
+  if (match) return match[1].toLowerCase();
+  if (mime.includes("mp4")) return "mp4";
+  if (mime.includes("quicktime")) return "mov";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("png")) return "png";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
+  return fallback;
+}
+
+function getAdminEmail(request: Request, env: Env): string | null {
+  const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email")?.trim().toLowerCase();
+  const url = new URL(request.url);
+  const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  const email = cfEmail || (isLocal ? env.DEV_ADMIN_EMAIL?.trim().toLowerCase() : undefined);
+  if (!email) return null;
+
+  const allowlist = env.ALLOWED_ADMIN_EMAILS?.split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowlist && allowlist.length > 0 && !allowlist.includes(email)) {
+    return null;
+  }
+  return email;
+}
+
+function mediaUrl(key: string | null): string | null {
+  if (!key) return null;
+  return `/media/${key}`;
+}
+
+function serializeMedia(row: MediaRow) {
+  return {
+    id: row.id,
+    sectionId: row.section_id,
+    type: row.type,
+    mediaUrl: mediaUrl(row.media_key),
+    posterUrl: mediaUrl(row.poster_key),
+    title: row.title,
+    caption: row.caption,
+    locationTag: row.location_tag,
+    position: row.position,
+    visible: row.visible === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function serializeSection(row: SectionRow, items: MediaRow[]) {
+  return {
+    id: row.id,
+    site: row.site,
+    slug: row.slug,
+    title: row.title,
+    subtitle: row.subtitle,
+    position: row.position,
+    visible: row.visible === 1,
+    items: items.map(serializeMedia),
+  };
+}
+
+function serializeReview(row: ReviewRow) {
+  return {
+    id: row.id,
+    site: row.site,
+    pagePath: row.page_path,
+    sectionId: row.section_id,
+    targetLabel: row.target_label,
+    xPct: row.x_pct,
+    yPct: row.y_pct,
+    note: row.note,
+    device: row.device,
+    authorEmail: row.author_email,
+    status: row.status,
+    planeIssueId: row.plane_issue_id,
+    createdAt: row.created_at,
+    resolvedAt: row.resolved_at,
+  };
+}
+
+async function handleMediaGet(request: Request, env: Env, key: string): Promise<Response> {
+  const decodedKey = decodeURIComponent(key);
+  if (!decodedKey || decodedKey.includes("..")) {
+    return new Response("Bad Request", { status: 400 });
+  }
+
+  const rangeHeader = request.headers.get("range");
+  const object = await env.MEDIA.get(
+    decodedKey,
+    rangeHeader ? { range: request.headers } : undefined
+  );
+  if (!object) {
+    return new Response("Not Found", { status: 404 });
+  }
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+
+  if (rangeHeader && object.range) {
+    const offset = object.range.offset ?? 0;
+    const length = object.range.length ?? object.size - offset;
+    const end = Math.min(offset + length - 1, object.size - 1);
+    headers.set("content-range", `bytes ${offset}-${end}/${object.size}`);
+    headers.set("content-length", String(end - offset + 1));
+    return new Response(object.body, { status: 206, headers });
+  }
+
+  headers.set("content-length", String(object.size));
+  return new Response(object.body, { status: 200, headers });
+}
+
+async function handleGetContent(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const site = url.searchParams.get("site") || "main";
+  const includeHidden =
+    url.searchParams.get("includeHidden") === "1" && Boolean(getAdminEmail(request, env));
+
+  const sectionsQuery = includeHidden
+    ? env.DB.prepare(
+        "SELECT * FROM sections WHERE site = ? ORDER BY position ASC, created_at ASC"
+      ).bind(site)
+    : env.DB.prepare(
+        "SELECT * FROM sections WHERE site = ? AND visible = 1 ORDER BY position ASC, created_at ASC"
+      ).bind(site);
+
+  const { results: sections } = await sectionsQuery.all<SectionRow>();
+  if (sections.length === 0) {
+    return json({ sections: [] }, 200, {
+      "cache-control": includeHidden ? "no-store" : "public, max-age=30, stale-while-revalidate=60",
+    });
+  }
+
+  const placeholders = sections.map(() => "?").join(", ");
+  const mediaSql = includeHidden
+    ? `SELECT * FROM media_items WHERE section_id IN (${placeholders}) ORDER BY position ASC, created_at ASC`
+    : `SELECT * FROM media_items WHERE section_id IN (${placeholders}) AND visible = 1 ORDER BY position ASC, created_at ASC`;
+
+  const { results: media } = await env.DB.prepare(mediaSql)
+    .bind(...sections.map((s) => s.id))
+    .all<MediaRow>();
+
+  const bySection = new Map<string, MediaRow[]>();
+  for (const item of media) {
+    const list = bySection.get(item.section_id) ?? [];
+    list.push(item);
+    bySection.set(item.section_id, list);
+  }
+
+  return json(
+    {
+      sections: sections.map((s) => serializeSection(s, bySection.get(s.id) ?? [])),
+    },
+    200,
+    {
+      "cache-control": includeHidden ? "no-store" : "public, max-age=30, stale-while-revalidate=60",
+    }
+  );
+}
+
+async function syncReviewToPlane(env: Env, review: ReviewRow): Promise<void> {
+  if (!env.PLANE_API_KEY || !env.PLANE_WORKSPACE_SLUG || !env.PLANE_PROJECT_ID) {
+    return;
+  }
+
+  const origin = env.SITE_ORIGIN || "https://priyankainberlin.com";
+  const anchor = review.section_id ? `#${review.section_id}` : "";
+  const link = `${origin}${review.page_path}${anchor}`;
+  const shortNote = review.note.length > 72 ? `${review.note.slice(0, 69)}...` : review.note;
+  const label = review.target_label || review.section_id || review.page_path;
+
+  const res = await fetch(
+    `https://api.plane.so/api/v1/workspaces/${env.PLANE_WORKSPACE_SLUG}/projects/${env.PLANE_PROJECT_ID}/issues/`,
+    {
+      method: "POST",
+      headers: {
+        "x-api-key": env.PLANE_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        name: `[Site Feedback · ${label}] ${shortNote}`,
+        priority: "high",
+        description_html: `<p><strong>Feedback from ${review.author_email || "Priyanka"}</strong></p><p>${escapeHtml(
+          review.note
+        )}</p><ul><li><strong>Section:</strong> ${escapeHtml(label)}</li><li><strong>Device:</strong> ${escapeHtml(
+          review.device
+        )}</li><li><strong>Direct link:</strong> <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></li></ul>`,
+      }),
+    }
+  );
+
+  if (!res.ok) return;
+  const created = (await res.json()) as { id?: string; sequence_id?: number };
+  const ref = created.sequence_id ? `PIB-${created.sequence_id}` : (created.id ?? null);
+  if (ref) {
+    await env.DB.prepare("UPDATE site_reviews SET plane_issue_id = ? WHERE id = ?")
+      .bind(ref, review.id)
+      .run();
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function handleAdminApi(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  path: string
+): Promise<Response> {
+  const adminEmail = getAdminEmail(request, env);
+  if (!adminEmail) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+
+  const method = request.method.toUpperCase();
+
+  // --- SECTIONS ---
+  if (path === "/api/admin/sections" && method === "POST") {
+    const body = (await request.json()) as {
+      site?: string;
+      title?: string;
+      subtitle?: string;
+      visible?: boolean;
+    };
+    const title = body.title?.trim();
+    if (!title) return json({ error: "title is required" }, 400);
+
+    const site = body.site?.trim() || "main";
+    const id = crypto.randomUUID();
+    const slug = slugify(title);
+    const maxRow = await env.DB.prepare(
+      "SELECT COALESCE(MAX(position), -1) as max_pos FROM sections WHERE site = ?"
+    )
+      .bind(site)
+      .first<{ max_pos: number }>();
+    const position = (maxRow?.max_pos ?? -1) + 1;
+    const visible = body.visible === false ? 0 : 1;
+    const subtitle = body.subtitle?.trim() || "";
+
+    await env.DB.prepare(
+      "INSERT INTO sections (id, site, slug, title, subtitle, position, visible) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    )
+      .bind(id, site, slug, title, subtitle, position, visible)
+      .run();
+
+    const row = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+      .bind(id)
+      .first<SectionRow>();
+    return json({ section: row ? serializeSection(row, []) : null }, 201);
+  }
+
+  const sectionMatch = path.match(/^\/api\/admin\/sections\/([^/]+)$/);
+  if (sectionMatch) {
+    const sectionId = sectionMatch[1];
+    if (method === "PATCH") {
+      const body = (await request.json()) as {
+        title?: string;
+        subtitle?: string;
+        visible?: boolean;
+      };
+      const existing = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+        .bind(sectionId)
+        .first<SectionRow>();
+      if (!existing) return json({ error: "Section not found" }, 404);
+
+      const title = body.title !== undefined ? body.title.trim() || existing.title : existing.title;
+      const subtitle = body.subtitle !== undefined ? body.subtitle.trim() : existing.subtitle;
+      const visible = body.visible !== undefined ? (body.visible ? 1 : 0) : existing.visible;
+      const slug = body.title !== undefined ? slugify(title) : existing.slug;
+
+      await env.DB.prepare(
+        "UPDATE sections SET title = ?, slug = ?, subtitle = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      )
+        .bind(title, slug, subtitle, visible, sectionId)
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+        .bind(sectionId)
+        .first<SectionRow>();
+      return json({ section: updated ? serializeSection(updated, []) : null });
+    }
+
+    if (method === "DELETE") {
+      const { results: items } = await env.DB.prepare(
+        "SELECT media_key, poster_key FROM media_items WHERE section_id = ?"
+      )
+        .bind(sectionId)
+        .all<{ media_key: string; poster_key: string | null }>();
+
+      const keysToDelete: string[] = [];
+      for (const item of items) {
+        if (item.media_key) keysToDelete.push(item.media_key);
+        if (item.poster_key) keysToDelete.push(item.poster_key);
+      }
+
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM media_items WHERE section_id = ?").bind(sectionId),
+        env.DB.prepare("DELETE FROM sections WHERE id = ?").bind(sectionId),
+      ]);
+
+      if (keysToDelete.length > 0) {
+        ctx.waitUntil(env.MEDIA.delete(keysToDelete));
+      }
+      return json({ deleted: true, id: sectionId });
+    }
+  }
+
+  // --- MEDIA UPLOAD ---
+  if (path === "/api/admin/media" && method === "POST") {
+    const form = await request.formData();
+    const file = form.get("file");
+    const poster = form.get("poster");
+    const sectionId = String(form.get("sectionId") || "").trim();
+    if (!(file instanceof File) || !sectionId) {
+      return json({ error: "file and sectionId are required" }, 400);
+    }
+
+    const section = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+      .bind(sectionId)
+      .first<SectionRow>();
+    if (!section) return json({ error: "Section not found" }, 404);
+
+    const type: "video" | "photo" = file.type.startsWith("video/") ? "video" : "photo";
+    const id = crypto.randomUUID();
+    const ext = getExtension(file.name, file.type, type === "video" ? "mp4" : "jpg");
+    const mediaKey = `${section.site}/${section.id}/${id}.${ext}`;
+
+    await env.MEDIA.put(mediaKey, await file.arrayBuffer(), {
+      httpMetadata: {
+        contentType: file.type || (type === "video" ? "video/mp4" : "image/jpeg"),
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+
+    let posterKey: string | null = null;
+    if (poster instanceof File && poster.size > 0) {
+      posterKey = `${section.site}/${section.id}/${id}-poster.webp`;
+      await env.MEDIA.put(posterKey, await poster.arrayBuffer(), {
+        httpMetadata: {
+          contentType: poster.type || "image/webp",
+          cacheControl: "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    const maxRow = await env.DB.prepare(
+      "SELECT COALESCE(MAX(position), -1) as max_pos FROM media_items WHERE section_id = ?"
+    )
+      .bind(sectionId)
+      .first<{ max_pos: number }>();
+    const position = (maxRow?.max_pos ?? -1) + 1;
+
+    const title = String(form.get("title") || "").trim();
+    const caption = String(form.get("caption") || "").trim();
+    const locationTag = String(form.get("locationTag") || section.title).trim();
+
+    await env.DB.prepare(
+      "INSERT INTO media_items (id, section_id, type, media_key, poster_key, title, caption, location_tag, position, visible) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)"
+    )
+      .bind(id, sectionId, type, mediaKey, posterKey, title, caption, locationTag, position)
+      .run();
+
+    const row = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
+      .bind(id)
+      .first<MediaRow>();
+    return json({ item: row ? serializeMedia(row) : null }, 201);
+  }
+
+  // --- MEDIA REPLACE (safe swap: upload new -> update D1 -> delete old R2) ---
+  const replaceMatch = path.match(/^\/api\/admin\/media\/([^/]+)\/replace$/);
+  if (replaceMatch && method === "PUT") {
+    const mediaId = replaceMatch[1];
+    const existing = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
+      .bind(mediaId)
+      .first<MediaRow>();
+    if (!existing) return json({ error: "Media item not found" }, 404);
+
+    const section = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+      .bind(existing.section_id)
+      .first<SectionRow>();
+    const site = section?.site || "main";
+
+    const form = await request.formData();
+    const file = form.get("file");
+    const poster = form.get("poster");
+    if (!(file instanceof File)) {
+      return json({ error: "file is required" }, 400);
+    }
+
+    const type: "video" | "photo" = file.type.startsWith("video/") ? "video" : "photo";
+    const versionId = crypto.randomUUID();
+    const ext = getExtension(file.name, file.type, type === "video" ? "mp4" : "jpg");
+    const newMediaKey = `${site}/${existing.section_id}/${versionId}.${ext}`;
+
+    // 1. Upload new file first so the old one stays intact if upload fails
+    await env.MEDIA.put(newMediaKey, await file.arrayBuffer(), {
+      httpMetadata: {
+        contentType: file.type || (type === "video" ? "video/mp4" : "image/jpeg"),
+        cacheControl: "public, max-age=31536000, immutable",
+      },
+    });
+
+    let newPosterKey: string | null = null;
+    if (poster instanceof File && poster.size > 0) {
+      newPosterKey = `${site}/${existing.section_id}/${versionId}-poster.webp`;
+      await env.MEDIA.put(newPosterKey, await poster.arrayBuffer(), {
+        httpMetadata: {
+          contentType: poster.type || "image/webp",
+          cacheControl: "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    // 2. Atomically swap D1 row, preserving id, section_id, position, title, caption
+    await env.DB.prepare(
+      "UPDATE media_items SET type = ?, media_key = ?, poster_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+    )
+      .bind(type, newMediaKey, newPosterKey, mediaId)
+      .run();
+
+    // 3. Clean up old R2 objects in background
+    const oldKeys = [existing.media_key, existing.poster_key].filter(Boolean) as string[];
+    if (oldKeys.length > 0) {
+      ctx.waitUntil(env.MEDIA.delete(oldKeys));
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
+      .bind(mediaId)
+      .first<MediaRow>();
+    return json({ item: updated ? serializeMedia(updated) : null });
+  }
+
+  // --- MEDIA PATCH / DELETE ---
+  const mediaMatch = path.match(/^\/api\/admin\/media\/([^/]+)$/);
+  if (mediaMatch) {
+    const mediaId = mediaMatch[1];
+    if (method === "PATCH") {
+      const existing = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
+        .bind(mediaId)
+        .first<MediaRow>();
+      if (!existing) return json({ error: "Media item not found" }, 404);
+
+      const body = (await request.json()) as {
+        title?: string;
+        caption?: string;
+        locationTag?: string;
+        visible?: boolean;
+        sectionId?: string;
+      };
+
+      let sectionId = existing.section_id;
+      let position = existing.position;
+      if (body.sectionId && body.sectionId !== existing.section_id) {
+        const target = await env.DB.prepare("SELECT id FROM sections WHERE id = ?")
+          .bind(body.sectionId)
+          .first<{ id: string }>();
+        if (!target) return json({ error: "Target section not found" }, 404);
+        const maxRow = await env.DB.prepare(
+          "SELECT COALESCE(MAX(position), -1) as max_pos FROM media_items WHERE section_id = ?"
+        )
+          .bind(body.sectionId)
+          .first<{ max_pos: number }>();
+        sectionId = body.sectionId;
+        position = (maxRow?.max_pos ?? -1) + 1;
+      }
+
+      const title = body.title !== undefined ? body.title.trim() : existing.title;
+      const caption = body.caption !== undefined ? body.caption.trim() : existing.caption;
+      const locationTag =
+        body.locationTag !== undefined ? body.locationTag.trim() : existing.location_tag;
+      const visible = body.visible !== undefined ? (body.visible ? 1 : 0) : existing.visible;
+
+      await env.DB.prepare(
+        "UPDATE media_items SET section_id = ?, position = ?, title = ?, caption = ?, location_tag = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      )
+        .bind(sectionId, position, title, caption, locationTag, visible, mediaId)
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
+        .bind(mediaId)
+        .first<MediaRow>();
+      return json({ item: updated ? serializeMedia(updated) : null });
+    }
+
+    if (method === "DELETE") {
+      const existing = await env.DB.prepare(
+        "SELECT media_key, poster_key FROM media_items WHERE id = ?"
+      )
+        .bind(mediaId)
+        .first<{ media_key: string; poster_key: string | null }>();
+      if (!existing) return json({ error: "Media item not found" }, 404);
+
+      await env.DB.prepare("DELETE FROM media_items WHERE id = ?").bind(mediaId).run();
+      const keys = [existing.media_key, existing.poster_key].filter(Boolean) as string[];
+      if (keys.length > 0) {
+        ctx.waitUntil(env.MEDIA.delete(keys));
+      }
+      return json({ deleted: true, id: mediaId });
+    }
+  }
+
+  // --- BATCH REORDER ---
+  if (path === "/api/admin/reorder" && method === "PATCH") {
+    const body = (await request.json()) as {
+      sections?: Array<{ id: string; position: number }>;
+      media?: Array<{ id: string; sectionId: string; position: number }>;
+    };
+
+    const statements = [];
+    for (const s of body.sections ?? []) {
+      statements.push(
+        env.DB.prepare(
+          "UPDATE sections SET position = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+        ).bind(s.position, s.id)
+      );
+    }
+    for (const m of body.media ?? []) {
+      statements.push(
+        env.DB.prepare(
+          "UPDATE media_items SET section_id = ?, position = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+        ).bind(m.sectionId, m.position, m.id)
+      );
+    }
+
+    if (statements.length > 0) {
+      await env.DB.batch(statements);
+    }
+    return json({ updated: statements.length });
+  }
+
+  // --- SITE REVIEWS (PIB-2) ---
+  if (path === "/api/admin/reviews" && method === "GET") {
+    const url = new URL(request.url);
+    const site = url.searchParams.get("site");
+    const stmt = site
+      ? env.DB.prepare(
+          "SELECT * FROM site_reviews WHERE site = ? ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC"
+        ).bind(site)
+      : env.DB.prepare(
+          "SELECT * FROM site_reviews ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC"
+        );
+    const { results } = await stmt.all<ReviewRow>();
+    return json({ reviews: results.map(serializeReview) });
+  }
+
+  if (path === "/api/admin/reviews" && method === "POST") {
+    const body = (await request.json()) as {
+      site?: string;
+      pagePath?: string;
+      sectionId?: string;
+      targetLabel?: string;
+      xPct?: number;
+      yPct?: number;
+      note?: string;
+      device?: string;
+    };
+    const note = body.note?.trim();
+    if (!note) return json({ error: "note is required" }, 400);
+
+    const id = crypto.randomUUID();
+    const site = body.site?.trim() || "main";
+    const pagePath = body.pagePath?.trim() || "/";
+    const sectionId = body.sectionId?.trim() || "";
+    const targetLabel = body.targetLabel?.trim() || sectionId || pagePath;
+    const xPct = typeof body.xPct === "number" ? Math.max(2, Math.min(98, body.xPct)) : 50;
+    const yPct = typeof body.yPct === "number" ? Math.max(2, Math.min(98, body.yPct)) : 50;
+    const device = body.device?.trim() || "desktop";
+
+    await env.DB.prepare(
+      "INSERT INTO site_reviews (id, site, page_path, section_id, target_label, x_pct, y_pct, note, device, author_email, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open')"
+    )
+      .bind(id, site, pagePath, sectionId, targetLabel, xPct, yPct, note, device, adminEmail)
+      .run();
+
+    const row = await env.DB.prepare("SELECT * FROM site_reviews WHERE id = ?")
+      .bind(id)
+      .first<ReviewRow>();
+    if (row) {
+      ctx.waitUntil(syncReviewToPlane(env, row));
+    }
+    return json({ review: row ? serializeReview(row) : null }, 201);
+  }
+
+  const reviewMatch = path.match(/^\/api\/admin\/reviews\/([^/]+)$/);
+  if (reviewMatch) {
+    const reviewId = reviewMatch[1];
+    if (method === "PATCH") {
+      const body = (await request.json()) as { status?: "open" | "resolved"; note?: string };
+      const existing = await env.DB.prepare("SELECT * FROM site_reviews WHERE id = ?")
+        .bind(reviewId)
+        .first<ReviewRow>();
+      if (!existing) return json({ error: "Review not found" }, 404);
+
+      const status =
+        body.status === "resolved" || body.status === "open" ? body.status : existing.status;
+      const note = body.note !== undefined ? body.note.trim() || existing.note : existing.note;
+      const resolvedAt = status === "resolved" ? new Date().toISOString() : null;
+
+      await env.DB.prepare(
+        "UPDATE site_reviews SET status = ?, note = ?, resolved_at = ? WHERE id = ?"
+      )
+        .bind(status, note, resolvedAt, reviewId)
+        .run();
+
+      const updated = await env.DB.prepare("SELECT * FROM site_reviews WHERE id = ?")
+        .bind(reviewId)
+        .first<ReviewRow>();
+      return json({ review: updated ? serializeReview(updated) : null });
+    }
+
+    if (method === "DELETE") {
+      await env.DB.prepare("DELETE FROM site_reviews WHERE id = ?").bind(reviewId).run();
+      return json({ deleted: true, id: reviewId });
+    }
+  }
+
+  return json({ error: "Not Found" }, 404);
+}
+
+const worker = {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    try {
+      if (path.startsWith("/media/")) {
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return new Response("Method Not Allowed", { status: 405 });
+        }
+        return await handleMediaGet(request, env, path.slice("/media/".length));
+      }
+
+      if (path === "/api/me" && request.method === "GET") {
+        const email = getAdminEmail(request, env);
+        return json({ isAdmin: Boolean(email), email }, 200, { "cache-control": "no-store" });
+      }
+
+      if (path === "/api/content" && request.method === "GET") {
+        return await handleGetContent(request, env);
+      }
+
+      if (path.startsWith("/api/admin/")) {
+        return await handleAdminApi(request, env, ctx, path);
+      }
+
+      return await env.ASSETS.fetch(request);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Internal Server Error";
+      return json({ error: message }, 500);
+    }
+  },
+};
+
+export default worker;

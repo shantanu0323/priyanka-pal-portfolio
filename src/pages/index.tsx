@@ -12,6 +12,7 @@ import Nav from "src/components/sections/Nav/Nav";
 import Packages from "src/components/sections/Packages/Packages";
 import Reels from "src/components/sections/Reels/Reels";
 import Stats from "src/components/sections/Stats/Stats";
+import VideoCarousels from "src/components/sections/VideoCarousels/VideoCarousels";
 import Marquee from "src/components/ui/Marquee/Marquee";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import { site } from "src/data/site";
@@ -37,6 +38,7 @@ export default function Home() {
           <Marquee items={site.marquee} />
         </Reveal>
         <About />
+        <VideoCarousels />
         <Reels />
         <Gallery />
         <Stats />
