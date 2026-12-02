@@ -92,36 +92,13 @@ export default function EditableImage({
       />
 
       {editMode && (
-        <div
-          className={cx(
-            styles.overlay,
-            controlsPosition === "top-left" && styles.posTopLeft,
-            controlsPosition === "bottom-right" && styles.posBottomRight,
-            controlsPosition === "center" && styles.posCenter,
-            compact && styles.compact,
-            dropActive && styles.dropActive
-          )}
-          data-admin-ui="true"
-          onClick={stop}
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setDropActive(true);
-          }}
-          onDragLeave={() => setDropActive(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setDropActive(false);
-            const file = e.dataTransfer.files?.[0];
-            if (file) handleReplace(file);
-          }}
-        >
+        <>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*"
             hidden
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleReplace(file);
@@ -129,44 +106,70 @@ export default function EditableImage({
             }}
           />
 
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.btn}
-              disabled={busy}
-              onClick={(e) => {
-                stop(e);
-                fileInputRef.current?.click();
-              }}
-              title={`Replace ${label} (or drop image)`}
-              aria-label={`Replace ${label}`}
-            >
-              <RefreshCw size={13} />
-              {!compact && <span>Replace</span>}
-            </button>
-            <button
-              type="button"
-              className={styles.btn}
-              disabled={busy}
-              onClick={(e) => {
-                stop(e);
-                setEditorOpen(true);
-              }}
-              title={`Edit framing & alt text for ${label}`}
-              aria-label={`Edit ${label}`}
-            >
-              <Pencil size={13} />
-              {!compact && <span>Edit</span>}
-            </button>
-          </div>
-
-          {busy && (
-            <div className={styles.busy}>
-              <Loader2 size={20} className={styles.spin} />
-              <span>Uploading…</span>
+          <div
+            className={cx(
+              styles.overlay,
+              controlsPosition === "top-left" && styles.posTopLeft,
+              controlsPosition === "bottom-right" && styles.posBottomRight,
+              controlsPosition === "center" && styles.posCenter,
+              compact && styles.compact,
+              dropActive && styles.dropActive
+            )}
+            data-admin-ui="true"
+            onClick={stop}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDropActive(true);
+            }}
+            onDragLeave={() => setDropActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setDropActive(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file) handleReplace(file);
+            }}
+          >
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={busy}
+                onClick={(e) => {
+                  stop(e);
+                  fileInputRef.current?.click();
+                }}
+                title={`Replace ${label} (or drop image)`}
+                aria-label={`Replace ${label}`}
+              >
+                <RefreshCw size={13} />
+                {!compact && <span>Replace</span>}
+              </button>
+              <button
+                type="button"
+                className={styles.btn}
+                disabled={busy}
+                onClick={(e) => {
+                  stop(e);
+                  setEditorOpen(true);
+                }}
+                title={`Edit framing & alt text for ${label}`}
+                aria-label={`Edit ${label}`}
+              >
+                <Pencil size={13} />
+                {!compact && <span>Edit</span>}
+              </button>
             </div>
-          )}
-        </div>
+
+            {busy && (
+              <div className={styles.busy}>
+                <Loader2 size={20} className={styles.spin} />
+                <span>Uploading…</span>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {editorOpen && (

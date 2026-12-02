@@ -46,6 +46,8 @@ function MediaCard({
   sections,
   editMode,
   busyId,
+  isActiveVideo,
+  onSetActiveVideo,
   onReplace,
   onMoveStep,
   onMoveSection,
@@ -61,6 +63,8 @@ function MediaCard({
   sections: LocationSection[];
   editMode: boolean;
   busyId: string | null;
+  isActiveVideo: boolean;
+  onSetActiveVideo: (id: string | null) => void;
   onReplace: (id: string, file: File) => void;
   onMoveStep: (sectionId: string, index: number, dir: -1 | 1) => void;
   onMoveSection: (id: string, targetSectionId: string) => void;
@@ -78,6 +82,7 @@ function MediaCard({
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [progress, setProgress] = useState(0);
   const [editingMeta, setEditingMeta] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [captionDraft, setCaptionDraft] = useState(item.caption);
@@ -85,14 +90,24 @@ function MediaCard({
 
   const isBusy = busyId === item.id;
 
+  // Pause this card if another video in the carousel starts playing
+  useEffect(() => {
+    if (!isActiveVideo && playing && videoRef.current) {
+      videoRef.current.pause();
+      setPlaying(false);
+    }
+  }, [isActiveVideo, playing]);
+
   const togglePlay = () => {
     if (item.type !== "video" || !videoRef.current) return;
     if (videoRef.current.paused) {
+      onSetActiveVideo(item.id);
       videoRef.current.play().catch(() => {});
       setPlaying(true);
     } else {
       videoRef.current.pause();
       setPlaying(false);
+      if (isActiveVideo) onSetActiveVideo(null);
     }
   };
 
@@ -103,10 +118,19 @@ function MediaCard({
     setMuted(!muted);
   };
 
+  const handleTimeUpdate = () => {
+    const el = videoRef.current;
+    if (!el || !el.duration || Number.isNaN(el.duration)) return;
+    setProgress((el.currentTime / el.duration) * 100);
+  };
+
+  const hasMeta = Boolean(item.title || item.caption);
+
   return (
     <article
       className={cx(
         styles.card,
+        playing && styles.cardPlaying,
         !item.visible && styles.cardHidden,
         dropActive && styles.cardDropActive
       )}
@@ -140,31 +164,40 @@ function MediaCard({
               muted={muted}
               className={styles.media}
               onClick={editMode ? togglePlay : undefined}
-              onEnded={() => setPlaying(false)}
+              onTimeUpdate={handleTimeUpdate}
+              onEnded={() => {
+                setPlaying(false);
+                setProgress(0);
+              }}
             />
-            {!playing && (
-              <button
-                type="button"
-                className={styles.playOverlay}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePlay();
-                }}
-                aria-label={`Play ${item.title || "video"}`}
-              >
-                <Play size={22} fill="currentColor" />
-              </button>
-            )}
-            {playing && (
-              <button
-                type="button"
-                className={styles.muteBtn}
-                onClick={toggleMute}
-                aria-label={muted ? "Unmute" : "Mute"}
-              >
-                {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-              </button>
-            )}
+            <span className={styles.playingBadge} aria-hidden={!playing}>
+              <span className={styles.playingDot} />
+              Playing
+            </span>
+            <button
+              type="button"
+              className={styles.playOverlay}
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePlay();
+              }}
+              aria-label={`Play ${item.title || "video"}`}
+              tabIndex={playing ? -1 : 0}
+            >
+              <Play size={20} fill="currentColor" />
+            </button>
+            <button
+              type="button"
+              className={styles.muteBtn}
+              onClick={toggleMute}
+              aria-label={muted ? "Unmute" : "Mute"}
+              tabIndex={playing ? 0 : -1}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+            <div className={styles.progressTrack} aria-hidden="true">
+              <div className={styles.progressFill} style={{ width: `${progress}%` }} />
+            </div>
           </>
         ) : (
           <img
@@ -173,6 +206,13 @@ function MediaCard({
             loading="lazy"
             className={styles.media}
           />
+        )}
+
+        {hasMeta && (
+          <div className={styles.cardMeta}>
+            {item.title && <h4>{item.title}</h4>}
+            {item.caption && <p>{item.caption}</p>}
+          </div>
         )}
 
         {!item.visible && <span className={styles.draftBadge}>Hidden</span>}
@@ -184,7 +224,7 @@ function MediaCard({
         )}
       </div>
 
-      {editMode ? (
+      {editMode && (
         <div className={styles.cardControls} data-admin-ui="true">
           <div className={styles.controlRow}>
             <span className={styles.dragHint} title="Drag to reorder on laptop">
@@ -283,7 +323,7 @@ function MediaCard({
             </select>
           )}
 
-          {editingMeta ? (
+          {editingMeta && (
             <form
               className={styles.metaForm}
               onSubmit={(e) => {
@@ -317,22 +357,8 @@ function MediaCard({
                 </button>
               </div>
             </form>
-          ) : (
-            (item.title || item.caption) && (
-              <div className={styles.cardMeta}>
-                {item.title && <h4>{item.title}</h4>}
-                {item.caption && <p>{item.caption}</p>}
-              </div>
-            )
           )}
         </div>
-      ) : (
-        (item.title || item.caption) && (
-          <div className={styles.cardMeta}>
-            {item.title && <h4>{item.title}</h4>}
-            {item.caption && <p>{item.caption}</p>}
-          </div>
-        )
       )}
     </article>
   );
@@ -345,6 +371,7 @@ export default function VideoCarousels() {
   const [sections, setSections] = useState<LocationSection[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [uploadingSectionId, setUploadingSectionId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -832,6 +859,8 @@ export default function VideoCarousels() {
                     sections={sections}
                     editMode={editMode}
                     busyId={busyId}
+                    isActiveVideo={activeVideoId === item.id}
+                    onSetActiveVideo={setActiveVideoId}
                     onReplace={handleReplace}
                     onMoveStep={handleMoveCardStep}
                     onMoveSection={handleMoveSection}
