@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import Button from "src/components/ui/Button/Button";
 import { site } from "src/data/site";
 import { cx } from "src/lib/cx";
 import { ease } from "src/lib/motion";
@@ -52,27 +51,48 @@ export default function Nav() {
   return (
     <header className={cx(styles.nav, (scrolled || open) && styles.scrolled)}>
       <div className={styles.inner}>
-        <a href="#top" className={styles.logo} onClick={close}>
-          {site.name.first} <span>{site.name.last}</span>
-          <i>.</i>
-        </a>
+        <div className={styles.brand}>
+          <a href="#top" className={styles.logo} onClick={close}>
+            {site.name.first} <span>{site.name.last}</span>
+            <i>.</i>
+          </a>
+          <span className={styles.edition} aria-hidden>
+            Berlin
+          </span>
+        </div>
 
         <nav aria-label="Main" className={styles.links}>
-          {links.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className={cx(styles.link, active === l.href && styles.active)}
-              aria-current={active === l.href ? "true" : undefined}
-            >
-              {l.label}
-            </a>
-          ))}
+          {links.map((l, i) => {
+            const isActive = active === l.href;
+            return (
+              <a
+                key={l.href}
+                href={l.href}
+                className={cx(styles.link, isActive && styles.active)}
+                aria-current={isActive ? "true" : undefined}
+              >
+                <span className={styles.index} aria-hidden>
+                  0{i + 1}
+                </span>
+                <span>{l.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="nav-active-line"
+                    className={styles.indicator}
+                    transition={{ duration: 0.4, ease }}
+                  />
+                )}
+              </a>
+            );
+          })}
         </nav>
 
-        <div className={styles.cta}>
-          <Button href={cta.href}>{cta.label}</Button>
-        </div>
+        <a href={cta.href} className={styles.cta}>
+          <span>{cta.label}</span>
+          <span className={styles.ctaArrow} aria-hidden>
+            <ArrowUpRight size={14} />
+          </span>
+        </a>
 
         <button
           type="button"
