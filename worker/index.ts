@@ -33,13 +33,26 @@ function getExtension(filename: string, mime: string, fallback: string): string 
   return fallback;
 }
 
-function getAdminEmail(request: Request, env: Env): string | null {
-  const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email")?.trim().toLowerCase();
-  const url = new URL(request.url);
-  const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  const email = cfEmail || (isLocal ? env.DEV_ADMIN_EMAIL?.trim().toLowerCase() : undefined);
-  if (!email) return null;
+function decodeCfAccessCookieEmail(request: Request): string | null {
+  const cookieHeader = request.headers.get("cookie");
+  if (!cookieHeader) return null;
+  const match = cookieHeader.match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
+  if (!match) return null;
+  const parts = match[1].split(".");
+  if (parts.length < 2) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded)) as { email?: string; exp?: number };
+    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
+    return payload.email?.trim().toLowerCase() || null;
+  } catch {
+    return null;
+  }
+}
 
+function isAllowedEmail(email: string | null, env: Env): string | null {
+  if (!email) return null;
   const allowlist = env.ALLOWED_ADMIN_EMAILS?.split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
@@ -47,6 +60,17 @@ function getAdminEmail(request: Request, env: Env): string | null {
     return null;
   }
   return email;
+}
+
+function getAdminEmail(request: Request, env: Env, allowCookieHint = false): string | null {
+  const cfEmail = request.headers.get("Cf-Access-Authenticated-User-Email")?.trim().toLowerCase();
+  const url = new URL(request.url);
+  const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  const candidate =
+    cfEmail ||
+    (isLocal ? env.DEV_ADMIN_EMAIL?.trim().toLowerCase() : undefined) ||
+    (allowCookieHint ? decodeCfAccessCookieEmail(request) : null);
+  return isAllowedEmail(candidate ?? null, env);
 }
 
 function mediaUrl(key: string | null): string | null {
@@ -141,7 +165,7 @@ async function handleGetContent(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const site = url.searchParams.get("site") || "main";
   const includeHidden =
-    url.searchParams.get("includeHidden") === "1" && Boolean(getAdminEmail(request, env));
+    url.searchParams.get("includeHidden") === "1" && Boolean(getAdminEmail(request, env, true));
 
   const sectionsQuery = includeHidden
     ? env.DB.prepare(
@@ -664,7 +688,7 @@ const worker = {
       }
 
       if (path === "/api/me" && request.method === "GET") {
-        const email = getAdminEmail(request, env);
+        const email = getAdminEmail(request, env, true);
         return json({ isAdmin: Boolean(email), email }, 200, { "cache-control": "no-store" });
       }
 
