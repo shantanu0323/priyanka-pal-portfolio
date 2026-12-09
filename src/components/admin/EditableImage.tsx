@@ -1,6 +1,10 @@
 import { Loader2, Pencil, RefreshCw } from "lucide-react";
 import { useRef, useState, type CSSProperties } from "react";
-import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
+import {
+  PhotoLoaderVeil,
+  useImageLoaded,
+  type RevealGroup,
+} from "src/components/ui/PhotoLoader/PhotoLoader";
 import { isImageFile, replaceSiteImage, resetSiteImage, updateSiteImage } from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import { useAdmin } from "./AdminContext";
@@ -16,10 +20,13 @@ type Props = {
   aspectRatio?: string;
   className?: string;
   loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
   compact?: boolean;
   controlsPosition?: "top-right" | "top-left" | "bottom-right" | "center";
   loaderTone?: "light" | "dark";
   loaderBehindOverlay?: boolean;
+  revealGroup?: RevealGroup;
+  revealOrder?: number;
 };
 
 export default function EditableImage({
@@ -30,17 +37,23 @@ export default function EditableImage({
   aspectRatio = "3 / 4",
   className,
   loading,
+  fetchPriority,
   compact = false,
   controlsPosition = "top-right",
   loaderTone = "light",
   loaderBehindOverlay = false,
+  revealGroup,
+  revealOrder = 0,
 }: Props) {
   const { isAdmin, mode, trackSave } = useAdmin();
   const { resolveSlot, refreshImages } = useSiteImages();
   const editMode = isAdmin && mode === "edit";
 
   const resolved = resolveSlot(slot, defaultSrc, defaultAlt);
-  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(resolved.src);
+  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(resolved.src, {
+    group: revealGroup,
+    order: revealOrder,
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
@@ -101,6 +114,7 @@ export default function EditableImage({
         alt={resolved.alt}
         className={cx(className, imgClassName)}
         loading={loading}
+        fetchPriority={fetchPriority}
         decoding="async"
         onLoad={onLoad}
         onError={onError}

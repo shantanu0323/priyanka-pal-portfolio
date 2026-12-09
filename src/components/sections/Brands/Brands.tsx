@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import EditableImage from "src/components/admin/EditableImage";
 import EditableText from "src/components/admin/EditableText";
+import { useRevealGroup } from "src/components/ui/PhotoLoader/PhotoLoader";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { site } from "src/data/site";
@@ -9,6 +10,8 @@ import styles from "./Brands.module.less";
 const { brands } = site;
 
 export default function Brands() {
+  const brandsReveal = useRevealGroup();
+
   return (
     <section className={styles.brands} aria-labelledby="brands-title">
       <div className={styles.inner}>
@@ -36,9 +39,12 @@ export default function Brands() {
                     label={`Brands · ${b.name}`}
                     aspectRatio="4 / 5"
                     loading="lazy"
+                    fetchPriority={i === 0 ? "auto" : "low"}
                     controlsPosition="top-left"
                     loaderTone="dark"
                     loaderBehindOverlay
+                    revealGroup={brandsReveal}
+                    revealOrder={i}
                   />
                   <div className={styles.overlay}>
                     <span className={styles.arrow} aria-hidden>

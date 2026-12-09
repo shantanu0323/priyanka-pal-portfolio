@@ -3,6 +3,7 @@ import { Quote } from "lucide-react";
 import { useRef } from "react";
 import EditableImage from "src/components/admin/EditableImage";
 import EditableText from "src/components/admin/EditableText";
+import { useRevealGroup } from "src/components/ui/PhotoLoader/PhotoLoader";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import Tag from "src/components/ui/Tag/Tag";
@@ -12,6 +13,7 @@ import styles from "./About.module.less";
 const { about } = site;
 
 export default function About() {
+  const aboutReveal = useRevealGroup();
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], [40, -40]);
@@ -30,7 +32,10 @@ export default function About() {
                 label="About · Main Portrait"
                 aspectRatio="3 / 4"
                 loading="lazy"
+                fetchPriority="auto"
                 controlsPosition="top-right"
+                revealGroup={aboutReveal}
+                revealOrder={0}
               />
             </motion.div>
           </Reveal>
@@ -44,8 +49,11 @@ export default function About() {
                   label="About · Polaroid Photo"
                   aspectRatio="1 / 1"
                   loading="lazy"
+                  fetchPriority="low"
                   compact
                   controlsPosition="top-right"
+                  revealGroup={aboutReveal}
+                  revealOrder={1}
                 />
               </div>
             </motion.div>

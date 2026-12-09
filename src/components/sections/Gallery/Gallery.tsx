@@ -24,7 +24,12 @@ import ImageEditorModal, {
 import { useSiteImages, type ResolvedGalleryItem } from "src/components/admin/SiteImagesContext";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
-import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
+import {
+  PhotoLoaderVeil,
+  useImageLoaded,
+  useRevealGroup,
+  type RevealGroup,
+} from "src/components/ui/PhotoLoader/PhotoLoader";
 import { site } from "src/data/site";
 import {
   deleteGalleryItem,
@@ -73,6 +78,9 @@ function GalleryTileImage({
   focalY,
   scale,
   eager,
+  fetchPriority,
+  revealGroup,
+  revealOrder,
 }: {
   src: string;
   alt: string;
@@ -80,8 +88,14 @@ function GalleryTileImage({
   focalY: number;
   scale: number;
   eager: boolean;
+  fetchPriority: "high" | "low" | "auto";
+  revealGroup?: RevealGroup;
+  revealOrder?: number;
 }) {
-  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(src);
+  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(src, {
+    group: revealGroup,
+    order: revealOrder,
+  });
 
   return (
     <>
@@ -91,7 +105,7 @@ function GalleryTileImage({
         alt={alt}
         className={imgClassName}
         loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager ? "high" : "auto"}
+        fetchPriority={fetchPriority}
         decoding="async"
         draggable={false}
         onLoad={onLoad}
@@ -272,6 +286,8 @@ export default function Gallery() {
   const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
   const { gallery: items, ensureGallerySeeded, refreshImages } = useSiteImages();
+  const topRowReveal = useRevealGroup();
+  const bottomRowReveal = useRevealGroup();
 
   const [open, setOpen] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -480,16 +496,37 @@ export default function Gallery() {
     return out;
   };
 
-  const renderRow = (rowItems: typeof indexedItems, copy: boolean, showUploadTile = false) => {
+  const renderRow = (
+    rowItems: typeof indexedItems,
+    copy: boolean,
+    showUploadTile = false,
+    options?: { startFromEnd?: boolean; revealGroup?: RevealGroup }
+  ) => {
     const entries = editMode
       ? rowItems.map((entry) => ({ ...entry, key: entry.item.id }))
       : repeatForLoop(rowItems);
+
+    const startFromEnd = Boolean(options?.startFromEnd);
+    const visibleStart = startFromEnd ? Math.max(0, entries.length - 6) : 0;
 
     return (
       <ul className={styles.row} aria-hidden={copy || undefined}>
         {entries.map(({ item: p, idx: i, key }, entryIdx) => {
           const isBusy = busyId === p.id;
-          const isEager = !copy && (entryIdx < 6 || entryIdx >= entries.length - 6);
+          // Order tiles left-to-right across the initial visible viewport slice
+          const visualOrder = startFromEnd
+            ? entryIdx >= visibleStart
+              ? entryIdx - visibleStart
+              : entries.length - visibleStart + entryIdx
+            : entryIdx;
+          const isEager = !copy && visualOrder < 6;
+          const fetchPriority: "high" | "auto" | "low" = !copy
+            ? visualOrder < 3
+              ? "high"
+              : visualOrder < 6
+                ? "auto"
+                : "low"
+            : "low";
           return (
             <li
               key={key}
@@ -533,6 +570,9 @@ export default function Gallery() {
                     focalY={p.focalY}
                     scale={p.scale}
                     eager={isEager}
+                    fetchPriority={fetchPriority}
+                    revealGroup={copy ? undefined : options?.revealGroup}
+                    revealOrder={visualOrder}
                   />
                   {(p.caption || editMode) && (
                     <span className={styles.captionOverlay}>{p.caption || "Untitled photo"}</span>
@@ -794,7 +834,9 @@ export default function Gallery() {
             paused={isOpen}
             editMode={editMode}
           >
-            {renderRow(topRowItems, false, bottomRowItems.length === 0)}
+            {renderRow(topRowItems, false, bottomRowItems.length === 0, {
+              revealGroup: topRowReveal,
+            })}
             {!editMode && renderRow(topRowItems, true, false)}
           </ScrollableMarqueeRow>
 
@@ -805,8 +847,11 @@ export default function Gallery() {
               paused={isOpen}
               editMode={editMode}
             >
-              {renderRow(bottomRowItems, false, true)}
-              {!editMode && renderRow(bottomRowItems, true, false)}
+              {renderRow(bottomRowItems, false, true, {
+                startFromEnd: true,
+                revealGroup: bottomRowReveal,
+              })}
+              {!editMode && renderRow(bottomRowItems, true, false, { startFromEnd: true })}
             </ScrollableMarqueeRow>
           )}
         </Reveal>

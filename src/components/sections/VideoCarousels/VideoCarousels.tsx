@@ -22,7 +22,12 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
-import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
+import {
+  PhotoLoaderVeil,
+  useImageLoaded,
+  useRevealGroup,
+  type RevealGroup,
+} from "src/components/ui/PhotoLoader/PhotoLoader";
 import {
   createSection,
   deleteMedia,
@@ -48,6 +53,8 @@ function MediaCard({
   editMode,
   busyId,
   isActiveVideo,
+  revealGroup,
+  photoOrder,
   onSetActiveVideo,
   onReplace,
   onMoveStep,
@@ -65,6 +72,8 @@ function MediaCard({
   editMode: boolean;
   busyId: string | null;
   isActiveVideo: boolean;
+  revealGroup?: RevealGroup;
+  photoOrder?: number;
   onSetActiveVideo: (id: string | null) => void;
   onReplace: (id: string, file: File) => void;
   onMoveStep: (sectionId: string, index: number, dir: -1 | 1) => void;
@@ -94,7 +103,10 @@ function MediaCard({
     onLoad: onImgLoad,
     onError: onImgError,
     imgClassName,
-  } = useImageLoaded(item.type === "photo" ? item.mediaUrl : "");
+  } = useImageLoaded(item.type === "photo" ? item.mediaUrl : "", {
+    group: item.type === "photo" ? revealGroup : undefined,
+    order: photoOrder,
+  });
 
   const isBusy = busyId === item.id;
 
@@ -214,6 +226,7 @@ function MediaCard({
               src={item.mediaUrl}
               alt={item.title || item.caption || "Travel frame"}
               loading="lazy"
+              fetchPriority={photoOrder !== undefined && photoOrder < 3 ? "auto" : "low"}
               decoding="async"
               onLoad={onImgLoad}
               onError={onImgError}
@@ -377,6 +390,76 @@ function MediaCard({
         </div>
       )}
     </article>
+  );
+}
+
+function SectionMediaCards({
+  items,
+  sections,
+  editMode,
+  busyId,
+  activeVideoId,
+  onSetActiveVideo,
+  onReplace,
+  onMoveStep,
+  onMoveSection,
+  onToggleVisible,
+  onSaveCaption,
+  onDelete,
+  onCardDragStart,
+  onCardDropOnCard,
+}: {
+  items: MediaItem[];
+  sections: LocationSection[];
+  editMode: boolean;
+  busyId: string | null;
+  activeVideoId: string | null;
+  onSetActiveVideo: (id: string | null) => void;
+  onReplace: (id: string, file: File) => void;
+  onMoveStep: (sectionId: string, index: number, dir: -1 | 1) => void;
+  onMoveSection: (id: string, targetSectionId: string) => void;
+  onToggleVisible: (item: MediaItem) => void;
+  onSaveCaption: (id: string, title: string, caption: string) => void;
+  onDelete: (id: string) => void;
+  onCardDragStart: (sectionId: string, mediaId: string) => void;
+  onCardDropOnCard: (
+    targetSectionId: string,
+    targetMediaId: string,
+    files: FileList | null
+  ) => void;
+}) {
+  const rowReveal = useRevealGroup();
+  let nextPhotoOrder = 0;
+
+  return (
+    <>
+      {items.map((item, idx) => {
+        const photoOrder = item.type === "photo" ? nextPhotoOrder++ : undefined;
+        return (
+          <MediaCard
+            key={item.id}
+            item={item}
+            index={idx}
+            total={items.length}
+            sections={sections}
+            editMode={editMode}
+            busyId={busyId}
+            isActiveVideo={activeVideoId === item.id}
+            revealGroup={rowReveal}
+            photoOrder={photoOrder}
+            onSetActiveVideo={onSetActiveVideo}
+            onReplace={onReplace}
+            onMoveStep={onMoveStep}
+            onMoveSection={onMoveSection}
+            onToggleVisible={onToggleVisible}
+            onSaveCaption={onSaveCaption}
+            onDelete={onDelete}
+            onCardDragStart={onCardDragStart}
+            onCardDropOnCard={onCardDropOnCard}
+          />
+        );
+      })}
+    </>
   );
 }
 
@@ -877,29 +960,24 @@ export default function VideoCarousels() {
                   }
                 }}
               >
-                {section.items.map((item, idx) => (
-                  <MediaCard
-                    key={item.id}
-                    item={item}
-                    index={idx}
-                    total={section.items.length}
-                    sections={sections}
-                    editMode={editMode}
-                    busyId={busyId}
-                    isActiveVideo={activeVideoId === item.id}
-                    onSetActiveVideo={setActiveVideoId}
-                    onReplace={handleReplace}
-                    onMoveStep={handleMoveCardStep}
-                    onMoveSection={handleMoveSection}
-                    onToggleVisible={handleToggleVisible}
-                    onSaveCaption={handleSaveCaption}
-                    onDelete={handleDeleteMedia}
-                    onCardDragStart={(secId, mediaId) => {
-                      dragMediaRef.current = { sectionId: secId, mediaId };
-                    }}
-                    onCardDropOnCard={handleCardDropOnCard}
-                  />
-                ))}
+                <SectionMediaCards
+                  items={section.items}
+                  sections={sections}
+                  editMode={editMode}
+                  busyId={busyId}
+                  activeVideoId={activeVideoId}
+                  onSetActiveVideo={setActiveVideoId}
+                  onReplace={handleReplace}
+                  onMoveStep={handleMoveCardStep}
+                  onMoveSection={handleMoveSection}
+                  onToggleVisible={handleToggleVisible}
+                  onSaveCaption={handleSaveCaption}
+                  onDelete={handleDeleteMedia}
+                  onCardDragStart={(secId, mediaId) => {
+                    dragMediaRef.current = { sectionId: secId, mediaId };
+                  }}
+                  onCardDropOnCard={handleCardDropOnCard}
+                />
 
                 {editMode && (
                   <label className={styles.uploadTile} data-admin-ui="true">

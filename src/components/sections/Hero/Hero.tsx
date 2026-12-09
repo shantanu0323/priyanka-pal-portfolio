@@ -5,6 +5,7 @@ import EditableImage from "src/components/admin/EditableImage";
 import EditableText from "src/components/admin/EditableText";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
+import { useRevealGroup } from "src/components/ui/PhotoLoader/PhotoLoader";
 import Tag from "src/components/ui/Tag/Tag";
 import TiltCard from "src/components/ui/TiltCard/TiltCard";
 import { site } from "src/data/site";
@@ -15,6 +16,7 @@ const { hero, name } = site;
 
 export default function Hero() {
   const { stats } = useSiteSettings();
+  const heroReveal = useRevealGroup();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const yBack = useTransform(scrollYProgress, [0, 1], [0, -120]);
@@ -93,8 +95,12 @@ export default function Hero() {
             label="Hero · Back Left Photo"
             aspectRatio="3 / 4"
             className={styles.photo}
+            loading="eager"
+            fetchPriority="auto"
             compact
             controlsPosition="top-left"
+            revealGroup={heroReveal}
+            revealOrder={1}
           />
         </motion.div>
         <motion.div
@@ -111,8 +117,12 @@ export default function Hero() {
             label="Hero · Back Right Photo"
             aspectRatio="3 / 4"
             className={styles.photo}
+            loading="eager"
+            fetchPriority="auto"
             compact
             controlsPosition="bottom-right"
+            revealGroup={heroReveal}
+            revealOrder={2}
           />
         </motion.div>
         <motion.div
@@ -130,7 +140,11 @@ export default function Hero() {
               label="Hero · Front Photo"
               aspectRatio="4 / 5"
               className={styles.photo}
+              loading="eager"
+              fetchPriority="high"
               controlsPosition="top-left"
+              revealGroup={heroReveal}
+              revealOrder={0}
             />
           </TiltCard>
         </motion.div>
