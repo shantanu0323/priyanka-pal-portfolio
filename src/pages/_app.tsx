@@ -9,15 +9,15 @@ import AppShell from "src/components/layout/AppShell/AppShell";
 export default function App({ Component, pageProps }: AppProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <AdminProvider>
-        <SiteImagesProvider>
-          <SiteSettingsProvider>
+      <SiteSettingsProvider>
+        <AdminProvider>
+          <SiteImagesProvider>
             <AppShell>
               <Component {...pageProps} />
             </AppShell>
-          </SiteSettingsProvider>
-        </SiteImagesProvider>
-      </AdminProvider>
+          </SiteImagesProvider>
+        </AdminProvider>
+      </SiteSettingsProvider>
     </MotionConfig>
   );
 }

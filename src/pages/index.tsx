@@ -15,7 +15,6 @@ import Stats from "src/components/sections/Stats/Stats";
 import VideoCarousels from "src/components/sections/VideoCarousels/VideoCarousels";
 import Marquee from "src/components/ui/Marquee/Marquee";
 import Reveal from "src/components/ui/Reveal/Reveal";
-import ThemeSwitcher from "src/components/ui/ThemeSwitcher/ThemeSwitcher";
 import { site } from "src/data/site";
 import { asset } from "src/lib/asset";
 import styles from "src/styles/Home.module.less";
@@ -48,7 +47,6 @@ export default function Home() {
         <Contact />
       </main>
       <Footer />
-      <ThemeSwitcher />
     </>
   );
 }

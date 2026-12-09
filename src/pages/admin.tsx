@@ -50,7 +50,7 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { isAdmin, checked, email, refreshReviews } = useAdmin();
+  const { isAdmin, checked, email, refreshReviews, refreshAuth } = useAdmin();
   const { resolveSlot, refreshImages } = useSiteImages();
   const [tab, setTab] = useState<"feedback" | "media">("feedback");
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
@@ -86,7 +86,8 @@ export default function AdminDashboard() {
         setLoginError(data.error || "Sign in failed.");
         return;
       }
-      window.location.reload();
+      await refreshAuth({ enterEdit: true });
+      await router.push("/");
     } catch {
       setLoginError("Could not reach server.");
     } finally {

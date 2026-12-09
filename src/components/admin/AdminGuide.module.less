@@ -1,0 +1,208 @@
+@import "src/styles/mixins.less";
+
+.spotlight {
+  position: fixed;
+  z-index: 880;
+  pointer-events: none;
+  border: 2px solid @pear;
+  box-shadow:
+    0 0 0 4px fade(@pear, 20%),
+    0 0 0 9999px fade(#000, 38%);
+  transition:
+    top 0.35s @ease-out,
+    left 0.35s @ease-out,
+    width 0.35s @ease-out,
+    height 0.35s @ease-out,
+    border-radius 0.35s @ease-out;
+}
+
+.card {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 940;
+  width: min(440px, calc(100vw - 24px));
+  padding: @space-5;
+  border-radius: @radius-lg;
+  background: fade(@navy-ink, 96%);
+  border: 1px solid fade(@pear, 38%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 24px 60px -14px fade(#000, 80%);
+  color: @ghost;
+  transition:
+    top 0.3s @ease-out,
+    bottom 0.3s @ease-out;
+}
+
+.cardTop {
+  bottom: auto;
+  top: @space-5;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: @space-2;
+  margin-bottom: @space-2;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: @font-mono;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: @pear;
+}
+
+.closeBtn {
+  border: 0;
+  background: transparent;
+  color: @text-muted;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: @radius-pill;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  .focus-ring();
+
+  &:hover {
+    color: @ghost;
+    background: fade(@ghost, 8%);
+  }
+}
+
+.title {
+  margin: 0 0 @space-2;
+  font-family: @font-display;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: @ghost;
+}
+
+.desc {
+  margin: 0 0 @space-2;
+  font-size: 14px;
+  line-height: 1.5;
+  color: fade(@ghost, 88%);
+}
+
+.tip {
+  margin: 0 0 @space-4;
+  padding: 8px 12px;
+  border-radius: @radius-sm;
+  background: fade(@pear, 12%);
+  border-left: 2px solid @pear;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: fade(@ghost, 82%);
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: @space-4;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: @radius-pill;
+  background: fade(@ghost, 24%);
+  cursor: pointer;
+  transition:
+    width 0.2s @ease-out,
+    background 0.2s @ease-out;
+
+  &:hover {
+    background: fade(@ghost, 48%);
+  }
+}
+
+.dotActive {
+  width: 22px;
+  background: @pear;
+
+  &:hover {
+    background: @pear;
+  }
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: @space-2;
+  flex-wrap: wrap;
+}
+
+.navBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: @space-2;
+}
+
+.tryBtn,
+.ghostBtn,
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: @radius-pill;
+  font-family: @font-mono;
+  font-size: 12px;
+  cursor: pointer;
+  border: 0;
+  transition:
+    background 0.2s @ease-out,
+    color 0.2s @ease-out,
+    opacity 0.2s @ease-out;
+  .focus-ring();
+}
+
+.tryBtn {
+  background: transparent;
+  color: @pear;
+  border: 1px solid fade(@pear, 38%);
+
+  &:hover {
+    background: fade(@pear, 14%);
+  }
+}
+
+.ghostBtn {
+  background: fade(@ghost, 8%);
+  color: @text-muted;
+
+  &:hover:not(:disabled) {
+    color: @ghost;
+    background: fade(@ghost, 14%);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.primaryBtn {
+  background: @pear;
+  color: @text-on-pear;
+  font-weight: 600;
+
+  &:hover {
+    opacity: 0.92;
+  }
+}

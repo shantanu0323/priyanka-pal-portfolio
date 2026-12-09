@@ -1335,7 +1335,7 @@ const worker = {
         const token = await signSessionToken(email, exp, secret);
 
         const headers = new Headers({
-          location: "/admin",
+          location: "/?admin=1",
           "cache-control": "no-store",
         });
         headers.append("set-cookie", clearState);
@@ -1413,7 +1413,7 @@ const worker = {
         return new Response(null, {
           status: 302,
           headers: {
-            location: "/admin",
+            location: "/?admin=1",
             "set-cookie": "dev_admin_logged_out=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
             "cache-control": "no-store",
           },

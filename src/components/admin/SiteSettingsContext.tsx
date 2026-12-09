@@ -8,7 +8,19 @@ import {
   type ReactNode,
 } from "react";
 import { site } from "src/data/site";
-import { fetchSiteSettings, type PackagesSettings, type StatsSettings } from "src/lib/cms";
+import {
+  fetchSiteSettings,
+  saveSiteSetting,
+  type PackagesSettings,
+  type StatsSettings,
+} from "src/lib/cms";
+import {
+  DEFAULT_THEME,
+  getThemeDefinition,
+  isThemeId,
+  THEME_CACHE_KEY,
+  type ThemeId,
+} from "src/lib/themes";
 
 const DEFAULT_STATS: StatsSettings = {
   items: site.stats.items.map((s) => ({ ...s })),
@@ -26,6 +38,9 @@ type SiteSettingsContextValue = {
   statsCustomized: boolean;
   packages: PackagesSettings;
   packagesCustomized: boolean;
+  theme: ThemeId;
+  savingTheme: boolean;
+  saveTheme: (next: ThemeId) => Promise<void>;
   loaded: boolean;
   refreshSettings: () => Promise<void>;
 };
@@ -35,9 +50,38 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   statsCustomized: false,
   packages: DEFAULT_PACKAGES,
   packagesCustomized: false,
+  theme: DEFAULT_THEME,
+  savingTheme: false,
+  saveTheme: async () => {},
   loaded: false,
   refreshSettings: async () => {},
 });
+
+function applyDocumentTheme(theme: ThemeId) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) {
+    meta.content = getThemeDefinition(theme).themeColor;
+  }
+}
+
+function readCachedTheme(): ThemeId | null {
+  try {
+    const saved = window.localStorage.getItem(THEME_CACHE_KEY);
+    return isThemeId(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTheme(theme: ThemeId) {
+  try {
+    window.localStorage.setItem(THEME_CACHE_KEY, theme);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function parseStats(raw: unknown): StatsSettings | null {
   if (!raw || typeof raw !== "object") return null;
@@ -92,6 +136,8 @@ function parsePackages(raw: unknown): PackagesSettings | null {
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const [rawSettings, setRawSettings] = useState<Record<string, unknown>>({});
+  const [themeOverride, setThemeOverride] = useState<ThemeId | null>(null);
+  const [savingTheme, setSavingTheme] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const refreshSettings = useCallback(async () => {
@@ -101,6 +147,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const cached = readCachedTheme();
+    if (cached) {
+      applyDocumentTheme(cached);
+    }
+
     let active = true;
     fetchSiteSettings("main").then((data) => {
       if (!active) return;
@@ -114,6 +165,28 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
 
   const parsedStats = useMemo(() => parseStats(rawSettings.stats), [rawSettings.stats]);
   const parsedPackages = useMemo(() => parsePackages(rawSettings.packages), [rawSettings.packages]);
+  const serverTheme: ThemeId = isThemeId(rawSettings.theme) ? rawSettings.theme : DEFAULT_THEME;
+  const theme: ThemeId = themeOverride ?? serverTheme;
+
+  useEffect(() => {
+    if (!loaded && !themeOverride) return;
+    applyDocumentTheme(theme);
+    writeCachedTheme(theme);
+  }, [theme, loaded, themeOverride]);
+
+  const saveTheme = useCallback(async (next: ThemeId) => {
+    setThemeOverride(next);
+    applyDocumentTheme(next);
+    setSavingTheme(true);
+    try {
+      await saveSiteSetting("theme", next, "main");
+      setRawSettings((prev) => ({ ...prev, theme: next }));
+      writeCachedTheme(next);
+    } finally {
+      setThemeOverride(null);
+      setSavingTheme(false);
+    }
+  }, []);
 
   const value = useMemo<SiteSettingsContextValue>(
     () => ({
@@ -121,10 +194,13 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       statsCustomized: parsedStats !== null,
       packages: parsedPackages ?? DEFAULT_PACKAGES,
       packagesCustomized: parsedPackages !== null,
+      theme,
+      savingTheme,
+      saveTheme,
       loaded,
       refreshSettings,
     }),
-    [parsedStats, parsedPackages, loaded, refreshSettings]
+    [parsedStats, parsedPackages, theme, savingTheme, saveTheme, loaded, refreshSettings]
   );
 
   return <SiteSettingsContext.Provider value={value}>{children}</SiteSettingsContext.Provider>;
