@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import EditableImage from "src/components/admin/EditableImage";
+import EditableText from "src/components/admin/EditableText";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { site } from "src/data/site";
@@ -13,12 +14,18 @@ export default function Brands() {
       <div className={styles.inner}>
         <SectionHeading
           eyebrow={brands.eyebrow}
-          title={<span id="brands-title">{brands.title}</span>}
+          title={
+            <span id="brands-title">
+              <EditableText copyKey="brands.title" fallback={brands.title} />
+            </span>
+          }
           description={brands.description}
+          copyPrefix="brands"
         />
         <ul className={styles.grid}>
           {brands.items.map((b, i) => {
-            const slot = `brand.${b.slug ?? b.name.toLowerCase().replace(/\s+/g, "-")}`;
+            const slug = b.slug ?? b.name.toLowerCase().replace(/\s+/g, "-");
+            const slot = `brand.${slug}`;
             return (
               <Reveal as="li" key={b.name} preset="fadeUp" delay={i * 0.12}>
                 <a href={b.url} target="_blank" rel="noopener noreferrer" className={styles.card}>
@@ -36,12 +43,18 @@ export default function Brands() {
                       <ArrowUpRight />
                     </span>
                     <ul className={styles.results}>
-                      {b.results.map((r) => (
-                        <li key={r}>{r}</li>
+                      {b.results.map((r, ri) => (
+                        <li key={ri}>
+                          <EditableText copyKey={`brands.${slug}.result.${ri}`} fallback={r} />
+                        </li>
                       ))}
                     </ul>
-                    <h3>{b.name}</h3>
-                    <p>{b.type}</p>
+                    <h3>
+                      <EditableText copyKey={`brands.${slug}.name`} fallback={b.name} />
+                    </h3>
+                    <p>
+                      <EditableText copyKey={`brands.${slug}.type`} fallback={b.type} />
+                    </p>
                   </div>
                 </a>
               </Reveal>

@@ -25,6 +25,49 @@
   }
 }
 
+.savePill {
+  position: fixed;
+  bottom: calc(@space-5 + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 895;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 15px;
+  border-radius: @radius-pill;
+  background: var(--c-ink, @cypress);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--c-cream, @cream);
+  font-family: @font-body;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.savePillSaving {
+  background: var(--c-accent, @berry);
+  border-color: transparent;
+  color: var(--c-on-accent, @on-berry);
+}
+
+.savePillSaved {
+  background: #1b5e3c;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f4fbf7;
+}
+
+.savePillError {
+  background: #9f1f1f;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff5f5;
+}
+
 .tab,
 .link {
   display: inline-flex;

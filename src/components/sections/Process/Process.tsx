@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import EditableText from "src/components/admin/EditableText";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import { site } from "src/data/site";
 import styles from "./Process.module.less";
@@ -14,22 +15,37 @@ export default function Process() {
             <Reveal preset="fadeUp">
               <div className={styles.eyebrow}>
                 <span className={styles.rule} aria-hidden />
-                <span>{process.eyebrow}</span>
+                <span>
+                  <EditableText copyKey="process.eyebrow" fallback={process.eyebrow} />
+                </span>
               </div>
               <h2 id="process-title" className={styles.title}>
-                {process.title} <em>{process.titleAccent}</em>
+                <EditableText copyKey="process.title" fallback={process.title} />{" "}
+                <em>
+                  <EditableText copyKey="process.titleAccent" fallback={process.titleAccent} />
+                </em>
               </h2>
-              <p className={styles.description}>{process.description}</p>
+              <p className={styles.description}>
+                <EditableText
+                  copyKey="process.description"
+                  fallback={process.description}
+                  multiline
+                />
+              </p>
             </Reveal>
 
             <Reveal preset="fadeUp" delay={0.12} className={styles.leftFoot}>
               <ul className={styles.highlights}>
-                {process.highlights.map((h) => (
-                  <li key={h}>{h}</li>
+                {process.highlights.map((h, i) => (
+                  <li key={i}>
+                    <EditableText copyKey={`process.highlight.${i}`} fallback={h} />
+                  </li>
                 ))}
               </ul>
               <a href={process.cta.href} className={styles.cta}>
-                <span>{process.cta.label}</span>
+                <span>
+                  <EditableText copyKey="process.cta" fallback={process.cta.label} />
+                </span>
                 <span className={styles.ctaArrow} aria-hidden>
                   <ArrowUpRight size={15} />
                 </span>
@@ -51,10 +67,20 @@ export default function Process() {
                 </span>
                 <div className={styles.rowBody}>
                   <div className={styles.rowHead}>
-                    <h3>{item.title}</h3>
-                    <span className={styles.timing}>{item.timing}</span>
+                    <h3>
+                      <EditableText copyKey={`process.step.${i}.title`} fallback={item.title} />
+                    </h3>
+                    <span className={styles.timing}>
+                      <EditableText copyKey={`process.step.${i}.timing`} fallback={item.timing} />
+                    </span>
                   </div>
-                  <p>{item.description}</p>
+                  <p>
+                    <EditableText
+                      copyKey={`process.step.${i}.description`}
+                      fallback={item.description}
+                      multiline
+                    />
+                  </p>
                 </div>
               </Reveal>
             ))}

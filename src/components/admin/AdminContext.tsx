@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,6 +14,8 @@ import { fetchMe, fetchReviews, type AdminMode, type SiteReview } from "src/lib/
 const AdminOverlay = dynamic(() => import("./AdminOverlay"), { ssr: false });
 
 const GUIDE_SEEN_KEY = "pib_admin_guide_seen_v1";
+
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 type AdminContextValue = {
   isAdmin: boolean;
@@ -26,6 +29,9 @@ type AdminContextValue = {
   tourActive: boolean;
   startTour: () => void;
   closeTour: () => void;
+  saveStatus: SaveStatus;
+  saveMessage: string | null;
+  trackSave: <T>(label: string, fn: () => Promise<T>) => Promise<T>;
 };
 
 const AdminContext = createContext<AdminContextValue>({
@@ -40,6 +46,9 @@ const AdminContext = createContext<AdminContextValue>({
   tourActive: false,
   startTour: () => {},
   closeTour: () => {},
+  saveStatus: "idle",
+  saveMessage: null,
+  trackSave: async (_label, fn) => fn(),
 });
 
 export function AdminProvider({ children }: { children: ReactNode }) {
@@ -49,6 +58,48 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<AdminMode>("view");
   const [reviews, setReviews] = useState<SiteReview[]>([]);
   const [tourActive, setTourActive] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const pendingSavesRef = useRef(0);
+  const clearTimerRef = useRef<number | null>(null);
+
+  const trackSave = useCallback(async <T,>(label: string, fn: () => Promise<T>): Promise<T> => {
+    if (clearTimerRef.current) {
+      window.clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = null;
+    }
+    pendingSavesRef.current += 1;
+    setSaveStatus("saving");
+    setSaveMessage(label);
+    try {
+      const result = await fn();
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      if (pendingSavesRef.current === 0) {
+        setSaveStatus("saved");
+        setSaveMessage("All changes saved");
+        clearTimerRef.current = window.setTimeout(() => {
+          setSaveStatus("idle");
+          setSaveMessage(null);
+        }, 4000);
+      }
+      return result;
+    } catch (err) {
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      setSaveStatus("error");
+      setSaveMessage(err instanceof Error ? err.message : "Could not save change");
+      throw err;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (saveStatus !== "saving") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveStatus]);
 
   const startTour = useCallback(() => {
     setTourActive(true);
@@ -145,6 +196,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       tourActive,
       startTour,
       closeTour,
+      saveStatus,
+      saveMessage,
+      trackSave,
     }),
     [
       isAdmin,
@@ -157,6 +211,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       tourActive,
       startTour,
       closeTour,
+      saveStatus,
+      saveMessage,
+      trackSave,
     ]
   );
 

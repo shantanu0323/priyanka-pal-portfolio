@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS gallery_items (
   id TEXT PRIMARY KEY,
   site TEXT NOT NULL DEFAULT 'main',
   media_key TEXT,
+  thumb_key TEXT,
   fallback_src TEXT,
   alt TEXT NOT NULL DEFAULT '',
   caption TEXT NOT NULL DEFAULT '',
@@ -92,3 +93,18 @@ CREATE TABLE IF NOT EXISTS site_settings (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   PRIMARY KEY (site, key)
 );
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  site TEXT NOT NULL DEFAULT 'main',
+  actor_email TEXT NOT NULL,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  before_json TEXT,
+  after_json TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_site_created ON audit_logs (site, created_at DESC);

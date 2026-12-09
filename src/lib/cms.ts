@@ -63,6 +63,7 @@ export type GalleryItem = {
   id: string;
   site: string;
   mediaUrl: string | null;
+  thumbUrl: string | null;
   fallbackSrc: string | null;
   alt: string;
   caption: string;
@@ -74,6 +75,19 @@ export type GalleryItem = {
   visible: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type AuditLogItem = {
+  id: string;
+  site: string;
+  actorEmail: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  before: unknown;
+  after: unknown;
+  createdAt: string;
 };
 
 export type SiteImagesPayload = {
@@ -108,6 +122,22 @@ export type PackagesSettings = {
   items: PackageItem[];
 };
 
+export type ReelSettingsItem = {
+  id: string;
+  url: string;
+  kind: "reel" | "p";
+  title: string;
+  brand?: string;
+  meta?: string;
+  caption: string;
+  defaultPhotoSrc?: string;
+  defaultPhotoAlt?: string;
+};
+
+export type ReelsSettings = {
+  items: ReelSettingsItem[];
+};
+
 const LARGE_FILE_BYTES = 40 * 1024 * 1024;
 
 export function getFileWarning(file: File): string | null {
@@ -124,6 +154,201 @@ export function detectDevice(): string {
   if (/iPhone|Android.*Mobile/i.test(ua)) return "mobile";
   if (/iPad|Tablet/i.test(ua)) return "tablet";
   return window.innerWidth < 768 ? "mobile" : "desktop";
+}
+
+export function isImageFile(file: File): boolean {
+  return (
+    file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|avif|gif)$/i.test(file.name)
+  );
+}
+
+function isHeicFile(file: File): boolean {
+  return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+}
+
+async function decodeHeicToJpeg(file: File): Promise<File> {
+  try {
+    const mod = await import("heic2any");
+    const heic2any = mod.default;
+    const converted = await heic2any({
+      blob: file,
+      toType: "image/jpeg",
+      quality: 0.95,
+    });
+    const blob = Array.isArray(converted) ? converted[0] : converted;
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+/**
+ * Resizes an image only if larger than `maxDimension` and encodes a crisp WebP (fallback JPEG).
+ * Also auto-converts iPhone HEIC/HEIF photos (which Chrome cannot render in <img>) to WebP.
+ */
+export async function optimizeImageFile(
+  file: File,
+  maxDimension = 2400,
+  quality = 0.92
+): Promise<File> {
+  if (
+    typeof document === "undefined" ||
+    !isImageFile(file) ||
+    file.type === "image/svg+xml" ||
+    file.type === "image/gif"
+  ) {
+    return file;
+  }
+
+  const renderToWebp = (sourceFile: File): Promise<File | null> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(sourceFile);
+      const img = new Image();
+      img.decoding = "async";
+
+      const cleanup = () => URL.revokeObjectURL(url);
+
+      img.onload = () => {
+        cleanup();
+        try {
+          const srcW = img.naturalWidth || img.width;
+          const srcH = img.naturalHeight || img.height;
+          if (!srcW || !srcH) return resolve(null);
+
+          const longest = Math.max(srcW, srcH);
+          const ratio = longest > maxDimension ? maxDimension / longest : 1;
+          const targetW = Math.max(1, Math.round(srcW * ratio));
+          const targetH = Math.max(1, Math.round(srcH * ratio));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(null);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const baseName = sourceFile.name.replace(/\.[^.]+$/, "") || "photo";
+          canvas.toBlob(
+            (webpBlob) => {
+              if (webpBlob && webpBlob.type === "image/webp" && webpBlob.size > 0) {
+                if (ratio === 1 && !isHeicFile(file) && webpBlob.size >= sourceFile.size) {
+                  return resolve(sourceFile);
+                }
+                return resolve(new File([webpBlob], `${baseName}.webp`, { type: "image/webp" }));
+              }
+              canvas.toBlob(
+                (jpgBlob) => {
+                  if (
+                    !jpgBlob ||
+                    (ratio === 1 && !isHeicFile(file) && jpgBlob.size >= sourceFile.size)
+                  ) {
+                    return resolve(sourceFile);
+                  }
+                  resolve(new File([jpgBlob], `${baseName}.jpg`, { type: "image/jpeg" }));
+                },
+                "image/jpeg",
+                quality
+              );
+            },
+            "image/webp",
+            quality
+          );
+        } catch {
+          resolve(null);
+        }
+      };
+
+      img.onerror = () => {
+        cleanup();
+        resolve(null);
+      };
+
+      img.src = url;
+    });
+
+  // First try native decoding (fast in Safari for HEIC, and in all browsers for JPEG/PNG/WebP).
+  const direct = await renderToWebp(file);
+  if (direct) return direct;
+
+  // Fallback for Chrome/Firefox on HEIC/HEIF: decode via heic2any then encode crisp WebP.
+  if (isHeicFile(file)) {
+    const decoded = await decodeHeicToJpeg(file);
+    if (decoded !== file) {
+      const converted = await renderToWebp(decoded);
+      if (converted) return converted;
+      return decoded;
+    }
+  }
+
+  return file;
+}
+
+/**
+ * Loads an image from a URL, rotates it by a multiple of 90 degrees on a canvas,
+ * and returns a crisp WebP File ready for upload.
+ */
+export async function rotateImageFromUrl(
+  src: string,
+  degrees: number,
+  filename = "photo-rotated.webp"
+): Promise<File> {
+  const normalized = ((degrees % 360) + 360) % 360;
+  if (normalized === 0) {
+    throw new Error("No rotation applied.");
+  }
+
+  const res = await fetch(src, { credentials: "same-origin" });
+  if (!res.ok) {
+    throw new Error(`Could not load photo for rotation (${res.status})`);
+  }
+  const sourceBlob = await res.blob();
+  const objectUrl = URL.createObjectURL(sourceBlob);
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.decoding = "async";
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode photo for rotation."));
+      el.src = objectUrl;
+    });
+
+    const srcW = img.naturalWidth || img.width;
+    const srcH = img.naturalHeight || img.height;
+    const swap = normalized === 90 || normalized === 270;
+    const canvas = document.createElement("canvas");
+    canvas.width = swap ? srcH : srcW;
+    canvas.height = swap ? srcW : srcH;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable.");
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((normalized * Math.PI) / 180);
+    ctx.drawImage(img, -srcW / 2, -srcH / 2);
+
+    const outBlob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(
+        (b) => {
+          if (b && b.size > 0) return resolve(b);
+          canvas.toBlob((jpg) => resolve(jpg), "image/jpeg", 0.95);
+        },
+        "image/webp",
+        0.95
+      );
+    });
+    if (!outBlob) throw new Error("Could not encode rotated photo.");
+    const ext = outBlob.type === "image/webp" ? "webp" : "jpg";
+    const safeName = filename.replace(/\.[^.]+$/, "") + `.${ext}`;
+    return new File([outBlob], safeName, { type: outBlob.type || "image/webp" });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 /**
@@ -427,8 +652,9 @@ export async function replaceSiteImage(
   file: File,
   meta?: { alt?: string; focalX?: number; focalY?: number; scale?: number; site?: string }
 ): Promise<SiteImageOverride> {
+  const optimized = await optimizeImageFile(file, 2400, 0.92);
   const form = new FormData();
-  form.set("file", file);
+  form.set("file", optimized);
   if (meta?.site) form.set("site", meta.site);
   if (meta?.alt !== undefined) form.set("alt", meta.alt);
   if (meta?.focalX !== undefined) form.set("focalX", String(meta.focalX));
@@ -487,8 +713,13 @@ export async function uploadGalleryItem(input: {
   wide?: boolean;
   site?: string;
 }): Promise<GalleryItem> {
+  const [fullFile, thumbFile] = await Promise.all([
+    optimizeImageFile(input.file, 2400, 0.92),
+    optimizeImageFile(input.file, 960, 0.9),
+  ]);
   const form = new FormData();
-  form.set("file", input.file);
+  form.set("file", fullFile);
+  form.set("thumb", thumbFile);
   if (input.site) form.set("site", input.site);
   if (input.caption) form.set("caption", input.caption);
   if (input.alt) form.set("alt", input.alt);
@@ -504,8 +735,13 @@ export async function uploadGalleryItem(input: {
 }
 
 export async function replaceGalleryItem(id: string, file: File): Promise<GalleryItem> {
+  const [fullFile, thumbFile] = await Promise.all([
+    optimizeImageFile(file, 2400, 0.92),
+    optimizeImageFile(file, 960, 0.9),
+  ]);
   const form = new FormData();
-  form.set("file", file);
+  form.set("file", fullFile);
+  form.set("thumb", thumbFile);
   const res = await fetch(`/api/admin/gallery/${encodeURIComponent(id)}/replace`, {
     method: "PUT",
     credentials: "same-origin",
@@ -585,6 +821,21 @@ export async function resetSiteSetting(key: string, site = "main"): Promise<void
   const qs = new URLSearchParams({ site });
   const res = await fetch(`/api/admin/site-settings/${encodeURIComponent(key)}?${qs.toString()}`, {
     method: "DELETE",
+    credentials: "same-origin",
+  });
+  await parseJson(res);
+}
+
+export async function fetchAuditLogs(site = "main", limit = 100): Promise<AuditLogItem[]> {
+  const qs = new URLSearchParams({ site, limit: String(limit) });
+  const res = await fetch(`/api/admin/audit?${qs.toString()}`, { credentials: "same-origin" });
+  const data = await parseJson<{ logs: AuditLogItem[] }>(res);
+  return data.logs ?? [];
+}
+
+export async function restoreAuditLog(id: string): Promise<void> {
+  const res = await fetch(`/api/admin/audit/${encodeURIComponent(id)}/restore`, {
+    method: "POST",
     credentials: "same-origin",
   });
   await parseJson(res);

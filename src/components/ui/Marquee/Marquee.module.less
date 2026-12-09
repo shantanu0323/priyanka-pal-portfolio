@@ -6,10 +6,16 @@
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
 }
 
+.editMarquee {
+  overflow-x: auto;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
 .track {
   display: flex;
   width: max-content;
-  animation: scroll 40s linear infinite;
+  animation: scroll 58s linear infinite;
 
   .marquee:hover & {
     animation-play-state: paused;
@@ -18,6 +24,11 @@
   .reverse & {
     animation-direction: reverse;
   }
+}
+
+.editTrack {
+  animation: none;
+  transform: none;
 }
 
 .row {

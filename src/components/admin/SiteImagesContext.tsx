@@ -90,6 +90,7 @@ export type ResolvedSlotImage = {
 export type ResolvedGalleryItem = {
   id: string;
   src: string;
+  thumbSrc: string;
   alt: string;
   caption: string;
   wide: boolean;
@@ -105,6 +106,7 @@ export type ResolvedGalleryItem = {
 const DEFAULT_GALLERY_ITEMS: ResolvedGalleryItem[] = site.gallery.items.map((item, idx) => ({
   id: `default-${idx}`,
   src: asset(item.src),
+  thumbSrc: asset(item.src),
   alt: item.alt,
   caption: item.caption,
   wide: Boolean(item.wide),
@@ -220,20 +222,28 @@ export function SiteImagesProvider({ children }: { children: ReactNode }) {
 
   const gallery = useMemo<ResolvedGalleryItem[]>(() => {
     if (!rawGallery) return DEFAULT_GALLERY_ITEMS;
-    return rawGallery.map((item) => ({
-      id: item.id,
-      src: item.mediaUrl ? item.mediaUrl : item.fallbackSrc ? asset(item.fallbackSrc) : "",
-      alt: item.alt,
-      caption: item.caption,
-      wide: item.wide,
-      focalX: item.focalX ?? 50,
-      focalY: item.focalY ?? 50,
-      scale: item.scale ?? 1,
-      visible: item.visible,
-      isSeeded: true,
-      hasCustomFile: Boolean(item.mediaUrl),
-      hasFallback: Boolean(item.fallbackSrc),
-    }));
+    return rawGallery.map((item) => {
+      const fullSrc = item.mediaUrl
+        ? item.mediaUrl
+        : item.fallbackSrc
+          ? asset(item.fallbackSrc)
+          : "";
+      return {
+        id: item.id,
+        src: fullSrc,
+        thumbSrc: item.thumbUrl || fullSrc,
+        alt: item.alt,
+        caption: item.caption,
+        wide: item.wide,
+        focalX: item.focalX ?? 50,
+        focalY: item.focalY ?? 50,
+        scale: item.scale ?? 1,
+        visible: item.visible,
+        isSeeded: true,
+        hasCustomFile: Boolean(item.mediaUrl),
+        hasFallback: Boolean(item.fallbackSrc),
+      };
+    });
   }, [rawGallery]);
 
   const value = useMemo<SiteImagesContextValue>(

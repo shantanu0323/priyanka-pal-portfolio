@@ -2,6 +2,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { Quote } from "lucide-react";
 import { useRef } from "react";
 import EditableImage from "src/components/admin/EditableImage";
+import EditableText from "src/components/admin/EditableText";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import Tag from "src/components/ui/Tag/Tag";
@@ -50,11 +51,18 @@ export default function About() {
         </div>
 
         <div className={styles.text}>
-          <SectionHeading eyebrow={about.eyebrow} index="01" title={about.title} />
+          <SectionHeading
+            eyebrow={about.eyebrow}
+            index="01"
+            title={about.title}
+            copyPrefix="about"
+          />
           <div className={styles.paragraphs}>
             {about.paragraphs.map((p, i) => (
-              <Reveal key={p} delay={i * 0.08}>
-                <p className={i === 0 ? styles.lead : undefined}>{p}</p>
+              <Reveal key={i} delay={i * 0.08}>
+                <p className={i === 0 ? styles.lead : undefined}>
+                  <EditableText copyKey={`about.paragraph.${i}`} fallback={p} multiline />
+                </p>
               </Reveal>
             ))}
           </div>
@@ -62,15 +70,17 @@ export default function About() {
           <Reveal delay={0.2}>
             <blockquote className={styles.quote}>
               <Quote aria-hidden />
-              {about.quote}
+              <EditableText copyKey="about.quote" fallback={about.quote} multiline />
             </blockquote>
           </Reveal>
 
           <Reveal delay={0.25}>
             <ul className={styles.facts} aria-label="Quick facts">
-              {about.facts.map((f) => (
-                <li key={f}>
-                  <Tag>{f}</Tag>
+              {about.facts.map((f, i) => (
+                <li key={i}>
+                  <Tag>
+                    <EditableText copyKey={`about.fact.${i}`} fallback={f} />
+                  </Tag>
                 </li>
               ))}
             </ul>

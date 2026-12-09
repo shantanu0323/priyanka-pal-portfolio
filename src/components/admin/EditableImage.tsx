@@ -1,6 +1,6 @@
 import { Loader2, Pencil, RefreshCw } from "lucide-react";
 import { useRef, useState, type CSSProperties } from "react";
-import { replaceSiteImage, resetSiteImage, updateSiteImage } from "src/lib/cms";
+import { isImageFile, replaceSiteImage, resetSiteImage, updateSiteImage } from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import { useAdmin } from "./AdminContext";
 import styles from "./EditableImage.module.less";
@@ -30,7 +30,7 @@ export default function EditableImage({
   compact = false,
   controlsPosition = "top-right",
 }: Props) {
-  const { isAdmin, mode } = useAdmin();
+  const { isAdmin, mode, trackSave } = useAdmin();
   const { resolveSlot, refreshImages } = useSiteImages();
   const editMode = isAdmin && mode === "edit";
 
@@ -51,29 +51,35 @@ export default function EditableImage({
   };
 
   const handleReplace = async (file: File) => {
-    if (!file.type.startsWith("image/")) return;
+    if (!isImageFile(file)) return;
     setBusy(true);
     try {
-      await replaceSiteImage(slot, file);
-      await refreshImages();
+      await trackSave(`Uploading ${label}…`, async () => {
+        await replaceSiteImage(slot, file);
+        await refreshImages();
+      });
     } finally {
       setBusy(false);
     }
   };
 
   const handleSave = async (values: ImageEditorSaveValues) => {
-    await updateSiteImage(slot, {
-      alt: values.alt,
-      focalX: values.focalX,
-      focalY: values.focalY,
-      scale: values.scale,
+    await trackSave(`Saving ${label}…`, async () => {
+      await updateSiteImage(slot, {
+        alt: values.alt,
+        focalX: values.focalX,
+        focalY: values.focalY,
+        scale: values.scale,
+      });
+      await refreshImages();
     });
-    await refreshImages();
   };
 
   const handleReset = async () => {
-    await resetSiteImage(slot);
-    await refreshImages();
+    await trackSave(`Resetting ${label}…`, async () => {
+      await resetSiteImage(slot);
+      await refreshImages();
+    });
   };
 
   const stop = (e: React.SyntheticEvent) => {
@@ -88,6 +94,7 @@ export default function EditableImage({
         alt={resolved.alt}
         className={className}
         loading={loading}
+        decoding="async"
         style={imgStyle}
       />
 

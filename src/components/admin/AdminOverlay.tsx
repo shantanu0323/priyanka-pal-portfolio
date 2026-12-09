@@ -1,6 +1,8 @@
 import {
+  AlertCircle,
   BarChart3,
   Check,
+  CheckCircle2,
   Compass,
   Eye,
   Film,
@@ -47,7 +49,8 @@ type OpenPopover = "theme" | "guide" | null;
 
 export default function AdminOverlay() {
   const router = useRouter();
-  const { mode, setMode, reviews, refreshReviews, tourActive, startTour } = useAdmin();
+  const { mode, setMode, reviews, refreshReviews, tourActive, startTour, saveStatus, saveMessage } =
+    useAdmin();
   const { theme, savingTheme, saveTheme } = useSiteSettings();
   const [draft, setDraft] = useState<DraftPin | null>(null);
   const [note, setNote] = useState("");
@@ -503,6 +506,42 @@ export default function AdminOverlay() {
       )}
 
       {!isAdminRoute && tourActive && <AdminGuide onOpenThemePopover={handleOpenThemeFromTour} />}
+
+      {!isAdminRoute && (saveStatus !== "idle" || mode === "edit") && (
+        <div
+          className={cx(
+            styles.savePill,
+            saveStatus === "saving" && styles.savePillSaving,
+            saveStatus === "saved" && styles.savePillSaved,
+            saveStatus === "error" && styles.savePillError
+          )}
+          role="status"
+          aria-live="polite"
+          data-admin-ui="true"
+        >
+          {saveStatus === "saving" ? (
+            <>
+              <Loader2 size={13} className={styles.spin} />
+              <span>{saveMessage || "Saving…"}</span>
+            </>
+          ) : saveStatus === "saved" ? (
+            <>
+              <CheckCircle2 size={13} />
+              <span>{saveMessage || "All changes saved"}</span>
+            </>
+          ) : saveStatus === "error" ? (
+            <>
+              <AlertCircle size={13} />
+              <span>{saveMessage || "Could not save change"}</span>
+            </>
+          ) : (
+            <>
+              <Check size={13} />
+              <span>Edit mode · Click any text or photo — changes auto-save</span>
+            </>
+          )}
+        </div>
+      )}
 
       <nav
         className={styles.bar}

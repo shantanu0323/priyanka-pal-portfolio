@@ -10,11 +10,13 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCw,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAdmin } from "src/components/admin/AdminContext";
 import ImageEditorModal, {
   type ImageEditorSaveValues,
@@ -25,8 +27,10 @@ import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { site } from "src/data/site";
 import {
   deleteGalleryItem,
+  isImageFile,
   reorderGalleryItems,
   replaceGalleryItem,
+  rotateImageFromUrl,
   updateGalleryItem,
   uploadGalleryItem,
 } from "src/lib/cms";
@@ -36,8 +40,226 @@ import styles from "./Gallery.module.less";
 
 const { gallery } = site;
 
+const DRAG_THRESHOLD_PX = 6;
+const TOP_ROW_PX_PER_SEC = 30;
+const BOTTOM_ROW_PX_PER_SEC = 27;
+
+function LightboxImage({ src, thumbSrc, alt }: { src: string; thumbSrc: string; alt: string }) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(src === thumbSrc ? src : null);
+
+  useEffect(() => {
+    if (src === thumbSrc) return;
+    let active = true;
+    const loader = new Image();
+    loader.decoding = "async";
+    loader.onload = () => {
+      if (active) setLoadedSrc(src);
+    };
+    loader.src = src;
+    return () => {
+      active = false;
+    };
+  }, [src, thumbSrc]);
+
+  const activeSrc = loadedSrc === src ? src : thumbSrc;
+  return <img src={activeSrc} alt={alt} decoding="async" />;
+}
+
+function GalleryTileImage({
+  src,
+  alt,
+  focalX,
+  focalY,
+  scale,
+  eager,
+}: {
+  src: string;
+  alt: string;
+  focalX: number;
+  focalY: number;
+  scale: number;
+  eager: boolean;
+}) {
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={eager ? "eager" : "lazy"}
+      fetchPriority={eager ? "high" : "auto"}
+      decoding="async"
+      draggable={false}
+      style={{
+        objectPosition: `${focalX}% ${focalY}%`,
+        ...(scale !== 1
+          ? {
+              transform: `scale(${scale})`,
+              transformOrigin: `${focalX}% ${focalY}%`,
+            }
+          : {}),
+      }}
+    />
+  );
+}
+
+function ScrollableMarqueeRow({
+  direction,
+  pxPerSec,
+  paused,
+  editMode,
+  children,
+}: {
+  direction: 1 | -1;
+  pxPerSec: number;
+  paused: boolean;
+  editMode: boolean;
+  children: React.ReactNode;
+}) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const hoverRef = useRef(false);
+  const draggingRef = useRef(false);
+  const draggedDistanceRef = useRef(0);
+  const dragStartXRef = useRef(0);
+  const dragStartScrollRef = useRef(0);
+  const manualPauseUntilRef = useRef(0);
+  const posRef = useRef(0);
+  const initializedRef = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const getHalfWidth = () => {
+    const el = scrollerRef.current;
+    if (!el) return 0;
+    const firstList = el.querySelector<HTMLElement>("ul");
+    return firstList ? firstList.scrollWidth : 0;
+  };
+
+  const wrapScroll = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el || editMode) return;
+    const half = getHalfWidth();
+    if (half <= 0) return;
+    if (el.scrollLeft >= half) {
+      el.scrollLeft -= half;
+      posRef.current = el.scrollLeft;
+    } else if (el.scrollLeft <= 1 && direction === -1) {
+      el.scrollLeft += half;
+      posRef.current = el.scrollLeft;
+    } else {
+      posRef.current = el.scrollLeft;
+    }
+  }, [editMode, direction]);
+
+  // Constant pixel-per-second auto-scroll loop, independent of photo count.
+  useEffect(() => {
+    if (editMode) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const half = getHalfWidth();
+      if (half > 0) {
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          posRef.current = direction === -1 ? Math.max(0, half - el.clientWidth) : 0;
+          el.scrollLeft = posRef.current;
+        }
+
+        const isManuallyPaused = now < manualPauseUntilRef.current;
+        if (!paused && !hoverRef.current && !draggingRef.current && !isManuallyPaused) {
+          posRef.current += direction * pxPerSec * dt;
+          if (posRef.current >= half) posRef.current -= half;
+          if (posRef.current < 0) posRef.current += half;
+          el.scrollLeft = posRef.current;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [direction, pxPerSec, paused, editMode]);
+
+  return (
+    <div
+      ref={scrollerRef}
+      className={cx(
+        styles.marquee,
+        editMode && styles.editMarquee,
+        isDragging && styles.marqueeDragging
+      )}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+        draggingRef.current = false;
+        setIsDragging(false);
+      }}
+      onWheel={() => {
+        manualPauseUntilRef.current = performance.now() + 250;
+      }}
+      onTouchStart={() => {
+        manualPauseUntilRef.current = performance.now() + 600;
+      }}
+      onTouchMove={() => {
+        manualPauseUntilRef.current = performance.now() + 600;
+      }}
+      onScroll={wrapScroll}
+      onPointerDown={(e) => {
+        if (editMode || e.pointerType !== "mouse" || e.button !== 0) return;
+        const el = scrollerRef.current;
+        if (!el) return;
+        draggingRef.current = true;
+        draggedDistanceRef.current = 0;
+        dragStartXRef.current = e.clientX;
+        dragStartScrollRef.current = el.scrollLeft;
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current || editMode) return;
+        const el = scrollerRef.current;
+        if (!el) return;
+        const dx = e.clientX - dragStartXRef.current;
+        draggedDistanceRef.current = Math.max(draggedDistanceRef.current, Math.abs(dx));
+        if (draggedDistanceRef.current >= DRAG_THRESHOLD_PX) {
+          if (!isDragging) setIsDragging(true);
+          el.scrollLeft = dragStartScrollRef.current - dx;
+          wrapScroll();
+        }
+      }}
+      onPointerUp={() => {
+        draggingRef.current = false;
+        setIsDragging(false);
+      }}
+      onPointerCancel={() => {
+        draggingRef.current = false;
+        setIsDragging(false);
+      }}
+      onClickCapture={(e) => {
+        if (draggedDistanceRef.current >= DRAG_THRESHOLD_PX) {
+          e.preventDefault();
+          e.stopPropagation();
+          draggedDistanceRef.current = 0;
+        }
+      }}
+    >
+      <div className={cx(styles.track, editMode && styles.editTrack)}>{children}</div>
+    </div>
+  );
+}
+
 export default function Gallery() {
-  const { isAdmin, mode } = useAdmin();
+  const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
   const { gallery: items, ensureGallerySeeded, refreshImages } = useSiteImages();
 
@@ -60,7 +282,6 @@ export default function Gallery() {
     [items.length]
   );
 
-  // Lock scroll while open and hand focus back to the photo that opened the lightbox.
   useEffect(() => {
     if (!isOpen) return;
     document.body.classList.add("no-scroll");
@@ -96,27 +317,48 @@ export default function Gallery() {
 
   const handleUploadNew = async (fileList: FileList | null) => {
     if (!fileList?.length) return;
-    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    const files = Array.from(fileList).filter(isImageFile);
     if (files.length === 0) return;
     setUploading(true);
     try {
-      await ensureGallerySeeded();
-      for (const file of files) {
-        await uploadGalleryItem({ file, caption: "" });
-      }
-      await refreshImages();
+      await trackSave(
+        `Uploading ${files.length} photo${files.length > 1 ? "s" : ""}…`,
+        async () => {
+          await ensureGallerySeeded();
+          for (const file of files) {
+            await uploadGalleryItem({ file, caption: "" });
+          }
+          await refreshImages();
+        }
+      );
     } finally {
       setUploading(false);
     }
   };
 
   const handleReplace = async (item: ResolvedGalleryItem, file: File) => {
-    if (!file.type.startsWith("image/")) return;
+    if (!isImageFile(file)) return;
     setBusyId(item.id);
     try {
-      await ensureGallerySeeded();
-      await replaceGalleryItem(item.id, file);
-      await refreshImages();
+      await trackSave("Replacing gallery photo…", async () => {
+        await ensureGallerySeeded();
+        await replaceGalleryItem(item.id, file);
+        await refreshImages();
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRotate = async (item: ResolvedGalleryItem) => {
+    setBusyId(item.id);
+    try {
+      await trackSave("Rotating photo 90°…", async () => {
+        await ensureGallerySeeded();
+        const rotatedFile = await rotateImageFromUrl(item.src, 90, `${item.id}-rot.webp`);
+        await replaceGalleryItem(item.id, rotatedFile);
+        await refreshImages();
+      });
     } finally {
       setBusyId(null);
     }
@@ -127,12 +369,14 @@ export default function Gallery() {
     if (target < 0 || target >= items.length) return;
     setBusyId(items[index].id);
     try {
-      await ensureGallerySeeded();
-      const next = [...items];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved);
-      await reorderGalleryItems(next.map((m, pos) => ({ id: m.id, position: pos })));
-      await refreshImages();
+      await trackSave("Reordering gallery…", async () => {
+        await ensureGallerySeeded();
+        const next = [...items];
+        const [moved] = next.splice(index, 1);
+        next.splice(target, 0, moved);
+        await reorderGalleryItems(next.map((m, pos) => ({ id: m.id, position: pos })));
+        await refreshImages();
+      });
     } finally {
       setBusyId(null);
     }
@@ -141,9 +385,11 @@ export default function Gallery() {
   const handleToggleVisible = async (item: ResolvedGalleryItem) => {
     setBusyId(item.id);
     try {
-      await ensureGallerySeeded();
-      await updateGalleryItem(item.id, { visible: !item.visible });
-      await refreshImages();
+      await trackSave(item.visible ? "Hiding photo…" : "Showing photo…", async () => {
+        await ensureGallerySeeded();
+        await updateGalleryItem(item.id, { visible: !item.visible });
+        await refreshImages();
+      });
     } finally {
       setBusyId(null);
     }
@@ -153,47 +399,65 @@ export default function Gallery() {
     if (!window.confirm(`Remove "${item.caption || "this photo"}" from the gallery?`)) return;
     setBusyId(item.id);
     try {
-      await ensureGallerySeeded();
-      await deleteGalleryItem(item.id);
-      await refreshImages();
+      await trackSave("Removing photo…", async () => {
+        await ensureGallerySeeded();
+        await deleteGalleryItem(item.id);
+        await refreshImages();
+      });
     } finally {
       setBusyId(null);
     }
   };
 
   const handleSaveEditor = async (item: ResolvedGalleryItem, values: ImageEditorSaveValues) => {
-    await ensureGallerySeeded();
-    await updateGalleryItem(item.id, {
-      alt: values.alt,
-      caption: values.caption ?? item.caption,
-      wide: values.wide ?? item.wide,
-      focalX: values.focalX,
-      focalY: values.focalY,
-      scale: values.scale,
+    await trackSave("Saving photo settings…", async () => {
+      await ensureGallerySeeded();
+      await updateGalleryItem(item.id, {
+        alt: values.alt,
+        caption: values.caption ?? item.caption,
+        wide: values.wide ?? item.wide,
+        focalX: values.focalX,
+        focalY: values.focalY,
+        scale: values.scale,
+      });
+      await refreshImages();
     });
-    await refreshImages();
   };
 
   const handleResetItemImage = async (item: ResolvedGalleryItem) => {
-    await ensureGallerySeeded();
-    await updateGalleryItem(item.id, {
-      resetImage: true,
-      focalX: 50,
-      focalY: 50,
-      scale: 1,
+    await trackSave("Reverting photo…", async () => {
+      await ensureGallerySeeded();
+      await updateGalleryItem(item.id, {
+        resetImage: true,
+        focalX: 50,
+        focalY: 50,
+        scale: 1,
+      });
+      await refreshImages();
     });
-    await refreshImages();
   };
 
   const current = open === null ? null : (items[open] ?? null);
   const editingItem = editingItemId ? (items.find((i) => i.id === editingItemId) ?? null) : null;
+
+  // Preload adjacent full-res photos while the lightbox is open so prev/next is instant.
+  useEffect(() => {
+    if (open === null || items.length < 2) return;
+    const prevItem = items[(open - 1 + items.length) % items.length];
+    const nextItem = items[(open + 1) % items.length];
+    for (const item of [prevItem, nextItem]) {
+      if (!item?.src) continue;
+      const img = new Image();
+      img.decoding = "async";
+      img.src = item.src;
+    }
+  }, [open, items]);
 
   const indexedItems = items.map((item, idx) => ({ item, idx }));
   const splitAt = Math.ceil(indexedItems.length / 2);
   const topRowItems = indexedItems.slice(0, splitAt);
   const bottomRowItems = indexedItems.slice(splitAt);
 
-  // Repeat a row's items enough times so each half of the marquee is wider than ultrawide viewports.
   const repeatForLoop = (list: typeof indexedItems) => {
     if (list.length === 0) return [];
     const reps = Math.max(1, Math.ceil(6 / list.length));
@@ -206,7 +470,6 @@ export default function Gallery() {
     return out;
   };
 
-  // The strip is rendered twice so the loop can wrap seamlessly; the copy is hidden from AT.
   const renderRow = (rowItems: typeof indexedItems, copy: boolean, showUploadTile = false) => {
     const entries = editMode
       ? rowItems.map((entry) => ({ ...entry, key: entry.item.id }))
@@ -214,8 +477,9 @@ export default function Gallery() {
 
     return (
       <ul className={styles.row} aria-hidden={copy || undefined}>
-        {entries.map(({ item: p, idx: i, key }) => {
+        {entries.map(({ item: p, idx: i, key }, entryIdx) => {
           const isBusy = busyId === p.id;
+          const isEager = !copy && (entryIdx < 6 || entryIdx >= entries.length - 6);
           return (
             <li
               key={key}
@@ -252,20 +516,17 @@ export default function Gallery() {
                   }}
                   tabIndex={copy ? -1 : undefined}
                 >
-                  <img
-                    src={p.src}
+                  <GalleryTileImage
+                    src={p.thumbSrc}
                     alt={copy ? "" : p.alt}
-                    loading="lazy"
-                    style={{
-                      objectPosition: `${p.focalX}% ${p.focalY}%`,
-                      ...(p.scale !== 1
-                        ? {
-                            transform: `scale(${p.scale})`,
-                            transformOrigin: `${p.focalX}% ${p.focalY}%`,
-                          }
-                        : {}),
-                    }}
+                    focalX={p.focalX}
+                    focalY={p.focalY}
+                    scale={p.scale}
+                    eager={isEager}
                   />
+                  {(p.caption || editMode) && (
+                    <span className={styles.captionOverlay}>{p.caption || "Untitled photo"}</span>
+                  )}
                   {editMode && !p.visible && <span className={styles.draftBadge}>Hidden</span>}
                   {isBusy && (
                     <div className={styles.busyOverlay}>
@@ -274,7 +535,6 @@ export default function Gallery() {
                     </div>
                   )}
                 </button>
-                <figcaption>{p.caption || (editMode ? "Untitled photo" : "")}</figcaption>
 
                 {editMode && !copy && (
                   <div className={styles.editControls} data-admin-ui="true">
@@ -321,6 +581,16 @@ export default function Gallery() {
                         e.target.value = "";
                       }}
                     />
+                    <button
+                      type="button"
+                      className={styles.ctrlBtn}
+                      disabled={isBusy}
+                      onClick={() => handleRotate(p)}
+                      aria-label="Rotate photo 90° clockwise"
+                      title="Rotate 90°"
+                    >
+                      <RotateCw size={13} />
+                    </button>
                     <button
                       type="button"
                       className={styles.ctrlBtn}
@@ -391,130 +661,169 @@ export default function Gallery() {
     );
   };
 
-  return (
-    <section id="gallery" className={styles.gallery}>
-      <div className={styles.head}>
-        <SectionHeading
-          eyebrow={gallery.eyebrow}
-          index="02"
-          title={gallery.title}
-          description={gallery.description}
-        />
-        {editMode && (
-          <label className={styles.addPhotoBtn} data-admin-ui="true">
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              disabled={uploading}
-              onChange={(e) => {
-                handleUploadNew(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            {uploading ? <Loader2 size={15} className={styles.spin} /> : <Plus size={15} />}
-            <span>{uploading ? "Uploading…" : "Add gallery photo"}</span>
-          </label>
-        )}
-      </div>
-
-      <Reveal className={styles.rows}>
-        <div className={cx(styles.marquee, editMode && styles.editMarquee)}>
-          <div
-            className={cx(
-              styles.track,
-              styles.trackLeft,
-              (open !== null || editMode) && styles.paused,
-              editMode && styles.editTrack
+  const lightboxPortal =
+    typeof document !== "undefined"
+      ? createPortal(
+          <AnimatePresence>
+            {current && (
+              <motion.div
+                ref={dialogRef}
+                className={styles.lightbox}
+                role="dialog"
+                aria-modal="true"
+                aria-label={current.caption || current.alt || "Photo preview"}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25, ease }}
+                onClick={() => setOpen(null)}
+              >
+                <motion.figure
+                  key={current.id}
+                  className={styles.lightboxFigure}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3, ease }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <LightboxImage
+                    key={current.id}
+                    src={current.src}
+                    thumbSrc={current.thumbSrc}
+                    alt={current.alt}
+                  />
+                  {current.caption && <figcaption>{current.caption}</figcaption>}
+                </motion.figure>
+                <button
+                  type="button"
+                  className={cx(styles.lbButton, styles.close)}
+                  onClick={() => setOpen(null)}
+                  aria-label={gallery.closeLabel}
+                  autoFocus
+                >
+                  <X />
+                </button>
+                <button
+                  type="button"
+                  className={cx(styles.lbButton, styles.prev)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    step(-1);
+                  }}
+                  aria-label={gallery.prevLabel}
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  type="button"
+                  className={cx(styles.lbButton, styles.next)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    step(1);
+                  }}
+                  aria-label={gallery.nextLabel}
+                >
+                  <ChevronRight />
+                </button>
+              </motion.div>
             )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
+  return (
+    <section id="gallery" className={styles.galleryWrap}>
+      <svg
+        className={styles.arcTop}
+        viewBox="0 0 1440 68"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M0,68 L0,60 Q720,12 1440,60 L1440,68 Z" className={styles.arcFill} />
+        <path
+          d="M0,52 Q720,4 1440,52"
+          fill="none"
+          className={styles.arcLinePrimary}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+
+      <div className={styles.gallery}>
+        <div className={styles.head}>
+          <SectionHeading
+            eyebrow={gallery.eyebrow}
+            index="02"
+            title={gallery.title}
+            description={gallery.description}
+            copyPrefix="gallery"
+          />
+          {editMode && (
+            <label className={styles.addPhotoBtn} data-admin-ui="true">
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                disabled={uploading}
+                onChange={(e) => {
+                  handleUploadNew(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              {uploading ? <Loader2 size={15} className={styles.spin} /> : <Plus size={15} />}
+              <span>{uploading ? "Uploading…" : "Add gallery photo"}</span>
+            </label>
+          )}
+        </div>
+
+        <Reveal className={styles.rows}>
+          <ScrollableMarqueeRow
+            direction={1}
+            pxPerSec={TOP_ROW_PX_PER_SEC}
+            paused={isOpen}
+            editMode={editMode}
           >
             {renderRow(topRowItems, false, bottomRowItems.length === 0)}
             {!editMode && renderRow(topRowItems, true, false)}
-          </div>
-        </div>
+          </ScrollableMarqueeRow>
 
-        {bottomRowItems.length > 0 && (
-          <div className={cx(styles.marquee, editMode && styles.editMarquee)}>
-            <div
-              className={cx(
-                styles.track,
-                styles.trackRight,
-                (open !== null || editMode) && styles.paused,
-                editMode && styles.editTrack
-              )}
+          {bottomRowItems.length > 0 && (
+            <ScrollableMarqueeRow
+              direction={-1}
+              pxPerSec={BOTTOM_ROW_PX_PER_SEC}
+              paused={isOpen}
+              editMode={editMode}
             >
               {renderRow(bottomRowItems, false, true)}
               {!editMode && renderRow(bottomRowItems, true, false)}
-            </div>
-          </div>
-        )}
-      </Reveal>
+            </ScrollableMarqueeRow>
+          )}
+        </Reveal>
+      </div>
 
-      <AnimatePresence>
-        {current && (
-          <motion.div
-            ref={dialogRef}
-            className={styles.lightbox}
-            role="dialog"
-            aria-modal="true"
-            aria-label={current.caption}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3, ease }}
-            onClick={() => setOpen(null)}
-          >
-            <motion.figure
-              key={current.id}
-              className={styles.lightboxFigure}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.35, ease }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <img src={current.src} alt={current.alt} />
-              <figcaption>{current.caption}</figcaption>
-            </motion.figure>
-            <button
-              type="button"
-              className={cx(styles.lbButton, styles.close)}
-              onClick={() => setOpen(null)}
-              aria-label={gallery.closeLabel}
-              autoFocus
-            >
-              <X />
-            </button>
-            <button
-              type="button"
-              className={cx(styles.lbButton, styles.prev)}
-              onClick={(e) => {
-                e.stopPropagation();
-                step(-1);
-              }}
-              aria-label={gallery.prevLabel}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              type="button"
-              className={cx(styles.lbButton, styles.next)}
-              onClick={(e) => {
-                e.stopPropagation();
-                step(1);
-              }}
-              aria-label={gallery.nextLabel}
-            >
-              <ChevronRight />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <svg
+        className={styles.arcBottom}
+        viewBox="0 0 1440 68"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M0,0 L1440,0 L1440,56 Q720,8 0,56 Z" className={styles.arcFill} />
+        <path
+          d="M0,64 Q720,16 1440,64"
+          fill="none"
+          className={styles.arcLinePrimary}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+
+      {lightboxPortal}
 
       {editingItem && (
         <ImageEditorModal
           title={editingItem.caption || "Gallery photo"}
           src={editingItem.src}
+          previewSrc={editingItem.thumbSrc}
           aspectRatio={editingItem.wide ? "4 / 3" : "3 / 4"}
           initialAlt={editingItem.alt}
           initialFocalX={editingItem.focalX}

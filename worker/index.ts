@@ -1,4 +1,5 @@
 import type {
+  AuditLogRow,
   Env,
   ExecutionContext,
   GalleryItemRow,
@@ -219,6 +220,7 @@ function serializeGalleryItem(row: GalleryItemRow) {
     id: row.id,
     site: row.site,
     mediaUrl: mediaUrl(row.media_key),
+    thumbUrl: mediaUrl(row.thumb_key ?? null),
     fallbackSrc: row.fallback_src,
     alt: row.alt,
     caption: row.caption,
@@ -231,6 +233,87 @@ function serializeGalleryItem(row: GalleryItemRow) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function safeJsonParse(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function serializeAuditLog(row: AuditLogRow) {
+  return {
+    id: row.id,
+    site: row.site,
+    actorEmail: row.actor_email,
+    action: row.action,
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+    summary: row.summary,
+    before: safeJsonParse(row.before_json),
+    after: safeJsonParse(row.after_json),
+    createdAt: row.created_at,
+  };
+}
+
+function writeAuditLog(
+  env: Env,
+  ctx: ExecutionContext,
+  entry: {
+    site?: string;
+    actorEmail: string;
+    action: string;
+    entityType: string;
+    entityId?: string;
+    summary: string;
+    before?: unknown;
+    after?: unknown;
+  }
+): void {
+  const id = crypto.randomUUID();
+  const site = entry.site || "main";
+  const entityId = entry.entityId || "";
+  const beforeJson = entry.before !== undefined ? JSON.stringify(entry.before) : null;
+  const afterJson = entry.after !== undefined ? JSON.stringify(entry.after) : null;
+
+  // Always emit structured log for Cloudflare Workers Logs / `wrangler tail`
+  console.log(
+    JSON.stringify({
+      event: "admin_audit",
+      id,
+      site,
+      actor: entry.actorEmail,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId,
+      summary: entry.summary,
+      ts: new Date().toISOString(),
+    })
+  );
+
+  ctx.waitUntil(
+    env.DB.prepare(
+      "INSERT INTO audit_logs (id, site, actor_email, action, entity_type, entity_id, summary, before_json, after_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+      .bind(
+        id,
+        site,
+        entry.actorEmail,
+        entry.action,
+        entry.entityType,
+        entityId,
+        entry.summary,
+        beforeJson,
+        afterJson
+      )
+      .run()
+      .catch((err) => {
+        console.error("audit_log_insert_failed", err instanceof Error ? err.message : String(err));
+      })
+  );
 }
 
 async function handleGetSiteImages(request: Request, env: Env): Promise<Response> {
@@ -484,6 +567,15 @@ async function handleAdminApi(
     const row = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
       .bind(id)
       .first<SectionRow>();
+    writeAuditLog(env, ctx, {
+      site,
+      actorEmail: adminEmail,
+      action: "section.create",
+      entityType: "section",
+      entityId: id,
+      summary: `Created section "${title}"`,
+      after: row ? serializeSection(row, []) : null,
+    });
     return json({ section: row ? serializeSection(row, []) : null }, 201);
   }
 
@@ -515,30 +607,44 @@ async function handleAdminApi(
       const updated = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
         .bind(sectionId)
         .first<SectionRow>();
+      writeAuditLog(env, ctx, {
+        site: existing.site,
+        actorEmail: adminEmail,
+        action: "section.update",
+        entityType: "section",
+        entityId: sectionId,
+        summary: `Updated section "${title}"`,
+        before: serializeSection(existing, []),
+        after: updated ? serializeSection(updated, []) : null,
+      });
       return json({ section: updated ? serializeSection(updated, []) : null });
     }
 
     if (method === "DELETE") {
+      const existing = await env.DB.prepare("SELECT * FROM sections WHERE id = ?")
+        .bind(sectionId)
+        .first<SectionRow>();
       const { results: items } = await env.DB.prepare(
-        "SELECT media_key, poster_key FROM media_items WHERE section_id = ?"
+        "SELECT * FROM media_items WHERE section_id = ?"
       )
         .bind(sectionId)
-        .all<{ media_key: string; poster_key: string | null }>();
-
-      const keysToDelete: string[] = [];
-      for (const item of items) {
-        if (item.media_key) keysToDelete.push(item.media_key);
-        if (item.poster_key) keysToDelete.push(item.poster_key);
-      }
+        .all<MediaRow>();
 
       await env.DB.batch([
         env.DB.prepare("DELETE FROM media_items WHERE section_id = ?").bind(sectionId),
         env.DB.prepare("DELETE FROM sections WHERE id = ?").bind(sectionId),
       ]);
 
-      if (keysToDelete.length > 0) {
-        ctx.waitUntil(env.MEDIA.delete(keysToDelete));
-      }
+      // Safety net: retain R2 objects so media is recoverable from audit logs.
+      writeAuditLog(env, ctx, {
+        site: existing?.site || "main",
+        actorEmail: adminEmail,
+        action: "section.delete",
+        entityType: "section",
+        entityId: sectionId,
+        summary: `Deleted section "${existing?.title || sectionId}" (${items.length} media item(s))`,
+        before: existing ? { section: existing, items } : null,
+      });
       return json({ deleted: true, id: sectionId });
     }
   }
@@ -601,10 +707,19 @@ async function handleAdminApi(
     const row = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
       .bind(id)
       .first<MediaRow>();
+    writeAuditLog(env, ctx, {
+      site: section.site,
+      actorEmail: adminEmail,
+      action: "media.upload",
+      entityType: "media",
+      entityId: id,
+      summary: `Uploaded ${type} "${title || file.name}" to "${section.title}"`,
+      after: row,
+    });
     return json({ item: row ? serializeMedia(row) : null }, 201);
   }
 
-  // --- MEDIA REPLACE (safe swap: upload new -> update D1 -> delete old R2) ---
+  // --- MEDIA REPLACE (safe swap: upload new -> update D1 -> retain old R2 for recovery) ---
   const replaceMatch = path.match(/^\/api\/admin\/media\/([^/]+)\/replace$/);
   if (replaceMatch && method === "PUT") {
     const mediaId = replaceMatch[1];
@@ -656,15 +771,20 @@ async function handleAdminApi(
       .bind(type, newMediaKey, newPosterKey, mediaId)
       .run();
 
-    // 3. Clean up old R2 objects in background
-    const oldKeys = [existing.media_key, existing.poster_key].filter(Boolean) as string[];
-    if (oldKeys.length > 0) {
-      ctx.waitUntil(env.MEDIA.delete(oldKeys));
-    }
-
+    // 3. Safety net: retain old R2 objects so previous versions can be restored from audit_logs
     const updated = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
       .bind(mediaId)
       .first<MediaRow>();
+    writeAuditLog(env, ctx, {
+      site,
+      actorEmail: adminEmail,
+      action: "media.replace",
+      entityType: "media",
+      entityId: mediaId,
+      summary: `Replaced media "${existing.title || mediaId}" with ${file.name}`,
+      before: existing,
+      after: updated,
+    });
     return json({ item: updated ? serializeMedia(updated) : null });
   }
 
@@ -717,22 +837,34 @@ async function handleAdminApi(
       const updated = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
         .bind(mediaId)
         .first<MediaRow>();
+      writeAuditLog(env, ctx, {
+        actorEmail: adminEmail,
+        action: "media.update",
+        entityType: "media",
+        entityId: mediaId,
+        summary: `Updated media "${title || mediaId}"`,
+        before: existing,
+        after: updated,
+      });
       return json({ item: updated ? serializeMedia(updated) : null });
     }
 
     if (method === "DELETE") {
-      const existing = await env.DB.prepare(
-        "SELECT media_key, poster_key FROM media_items WHERE id = ?"
-      )
+      const existing = await env.DB.prepare("SELECT * FROM media_items WHERE id = ?")
         .bind(mediaId)
-        .first<{ media_key: string; poster_key: string | null }>();
+        .first<MediaRow>();
       if (!existing) return json({ error: "Media item not found" }, 404);
 
       await env.DB.prepare("DELETE FROM media_items WHERE id = ?").bind(mediaId).run();
-      const keys = [existing.media_key, existing.poster_key].filter(Boolean) as string[];
-      if (keys.length > 0) {
-        ctx.waitUntil(env.MEDIA.delete(keys));
-      }
+      // Safety net: retain R2 objects so deleted media can be restored from audit_logs
+      writeAuditLog(env, ctx, {
+        actorEmail: adminEmail,
+        action: "media.delete",
+        entityType: "media",
+        entityId: mediaId,
+        summary: `Deleted media "${existing.title || mediaId}"`,
+        before: existing,
+      });
       return json({ deleted: true, id: mediaId });
     }
   }
@@ -914,13 +1046,20 @@ async function handleAdminApi(
           .bind(slot, site, newKey, alt, focalX, focalY, scale)
           .run();
 
-        if (existing?.media_key && existing.media_key !== newKey) {
-          ctx.waitUntil(env.MEDIA.delete(existing.media_key));
-        }
-
+        // Safety net: retain previous R2 object so replaced photos are recoverable from audit logs.
         const updated = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
           .bind(slot)
           .first<SiteImageRow>();
+        writeAuditLog(env, ctx, {
+          site,
+          actorEmail: adminEmail,
+          action: "site_image.replace",
+          entityType: "site_image",
+          entityId: slot,
+          summary: `Replaced photo for slot "${slot}" (${file.name})`,
+          before: existing ?? null,
+          after: updated ?? null,
+        });
         return json({ image: updated ? serializeSiteImage(updated) : null });
       }
 
@@ -963,17 +1102,34 @@ async function handleAdminApi(
       const updated = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
         .bind(slot)
         .first<SiteImageRow>();
+      writeAuditLog(env, ctx, {
+        site,
+        actorEmail: adminEmail,
+        action: "site_image.update",
+        entityType: "site_image",
+        entityId: slot,
+        summary: `Updated framing/alt for slot "${slot}"`,
+        before: existing ?? null,
+        after: updated ?? null,
+      });
       return json({ image: updated ? serializeSiteImage(updated) : null });
     }
 
     if (method === "DELETE") {
-      const existing = await env.DB.prepare("SELECT media_key FROM site_images WHERE slot = ?")
+      const existing = await env.DB.prepare("SELECT * FROM site_images WHERE slot = ?")
         .bind(slot)
-        .first<{ media_key: string | null }>();
+        .first<SiteImageRow>();
       await env.DB.prepare("DELETE FROM site_images WHERE slot = ?").bind(slot).run();
-      if (existing?.media_key) {
-        ctx.waitUntil(env.MEDIA.delete(existing.media_key));
-      }
+      // Safety net: retain R2 object so reset photo is recoverable from audit logs.
+      writeAuditLog(env, ctx, {
+        site: existing?.site || "main",
+        actorEmail: adminEmail,
+        action: "site_image.reset",
+        entityType: "site_image",
+        entityId: slot,
+        summary: `Reset photo slot "${slot}" to default`,
+        before: existing ?? null,
+      });
       return json({ reset: true, slot });
     }
   }
@@ -1035,27 +1191,47 @@ async function handleAdminApi(
     if (statements.length > 0) {
       await env.DB.batch(statements);
     }
+    writeAuditLog(env, ctx, {
+      actorEmail: adminEmail,
+      action: "gallery.reorder",
+      entityType: "gallery",
+      summary: `Reordered ${statements.length} gallery photo(s)`,
+      after: body.items ?? [],
+    });
     return json({ updated: statements.length });
   }
 
   if (path === "/api/admin/gallery" && method === "POST") {
     const form = await request.formData();
     const file = form.get("file");
+    const thumb = form.get("thumb");
     if (!(file instanceof File)) {
       return json({ error: "file is required" }, 400);
     }
 
     const site = String(form.get("site") || "main").trim() || "main";
     const id = crypto.randomUUID();
-    const ext = getExtension(file.name, file.type, "jpg");
+    const ext = getExtension(file.name, file.type, "webp");
     const mediaKey = `${site}/gallery/${id}.${ext}`;
 
     await env.MEDIA.put(mediaKey, await file.arrayBuffer(), {
       httpMetadata: {
-        contentType: file.type || "image/jpeg",
+        contentType: file.type || "image/webp",
         cacheControl: "public, max-age=31536000, immutable",
       },
     });
+
+    let thumbKey: string | null = null;
+    if (thumb instanceof File && thumb.size > 0) {
+      const thumbExt = getExtension(thumb.name, thumb.type, "webp");
+      thumbKey = `${site}/gallery/${id}-thumb.${thumbExt}`;
+      await env.MEDIA.put(thumbKey, await thumb.arrayBuffer(), {
+        httpMetadata: {
+          contentType: thumb.type || "image/webp",
+          cacheControl: "public, max-age=31536000, immutable",
+        },
+      });
+    }
 
     const maxRow = await env.DB.prepare(
       "SELECT COALESCE(MAX(position), -1) as max_pos FROM gallery_items WHERE site = ?"
@@ -1068,15 +1244,37 @@ async function handleAdminApi(
     const alt = String(form.get("alt") || caption || "Gallery photo").trim();
     const wide = form.get("wide") === "true" || form.get("wide") === "1" ? 1 : 0;
 
-    await env.DB.prepare(
-      "INSERT INTO gallery_items (id, site, media_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible) VALUES (?, ?, ?, NULL, ?, ?, ?, 50, 50, 1, ?, 1)"
-    )
-      .bind(id, site, mediaKey, alt, caption, wide, position)
-      .run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO gallery_items (id, site, media_key, thumb_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 50, 50, 1, ?, 1)"
+      )
+        .bind(id, site, mediaKey, thumbKey, alt, caption, wide, position)
+        .run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("thumb_key")) {
+        await env.DB.prepare(
+          "INSERT INTO gallery_items (id, site, media_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible) VALUES (?, ?, ?, NULL, ?, ?, ?, 50, 50, 1, ?, 1)"
+        )
+          .bind(id, site, mediaKey, alt, caption, wide, position)
+          .run();
+      } else {
+        throw err;
+      }
+    }
 
     const row = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
       .bind(id)
       .first<GalleryItemRow>();
+    writeAuditLog(env, ctx, {
+      site,
+      actorEmail: adminEmail,
+      action: "gallery.upload",
+      entityType: "gallery_item",
+      entityId: id,
+      summary: `Uploaded gallery photo "${caption || file.name}"`,
+      after: row ?? null,
+    });
     return json({ item: row ? serializeGalleryItem(row) : null }, 201);
   }
 
@@ -1090,34 +1288,67 @@ async function handleAdminApi(
 
     const form = await request.formData();
     const file = form.get("file");
+    const thumb = form.get("thumb");
     if (!(file instanceof File)) {
       return json({ error: "file is required" }, 400);
     }
 
     const versionId = crypto.randomUUID();
-    const ext = getExtension(file.name, file.type, "jpg");
+    const ext = getExtension(file.name, file.type, "webp");
     const newKey = `${existing.site}/gallery/${versionId}.${ext}`;
 
     await env.MEDIA.put(newKey, await file.arrayBuffer(), {
       httpMetadata: {
-        contentType: file.type || "image/jpeg",
+        contentType: file.type || "image/webp",
         cacheControl: "public, max-age=31536000, immutable",
       },
     });
 
-    await env.DB.prepare(
-      "UPDATE gallery_items SET media_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
-    )
-      .bind(newKey, itemId)
-      .run();
-
-    if (existing.media_key && existing.media_key !== newKey) {
-      ctx.waitUntil(env.MEDIA.delete(existing.media_key));
+    let newThumbKey: string | null = null;
+    if (thumb instanceof File && thumb.size > 0) {
+      const thumbExt = getExtension(thumb.name, thumb.type, "webp");
+      newThumbKey = `${existing.site}/gallery/${versionId}-thumb.${thumbExt}`;
+      await env.MEDIA.put(newThumbKey, await thumb.arrayBuffer(), {
+        httpMetadata: {
+          contentType: thumb.type || "image/webp",
+          cacheControl: "public, max-age=31536000, immutable",
+        },
+      });
     }
 
+    try {
+      await env.DB.prepare(
+        "UPDATE gallery_items SET media_key = ?, thumb_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+      )
+        .bind(newKey, newThumbKey, itemId)
+        .run();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("thumb_key")) {
+        await env.DB.prepare(
+          "UPDATE gallery_items SET media_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+        )
+          .bind(newKey, itemId)
+          .run();
+      } else {
+        throw err;
+      }
+    }
+
+    // Safety net: retain old R2 objects so replaced gallery photos are recoverable from audit logs.
     const updated = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
       .bind(itemId)
       .first<GalleryItemRow>();
+    writeAuditLog(env, ctx, {
+      site: existing.site,
+      actorEmail: adminEmail,
+      action: "gallery.replace",
+      entityType: "gallery_item",
+      entityId: itemId,
+      summary: `Replaced gallery photo "${existing.caption || itemId}" (${file.name})`,
+      before: existing,
+      after: updated ?? null,
+    });
     return json({ item: updated ? serializeGalleryItem(updated) : null });
   }
 
@@ -1153,40 +1384,70 @@ async function handleAdminApi(
       const visible = body.visible !== undefined ? (body.visible ? 1 : 0) : existing.visible;
 
       let mediaKey = existing.media_key;
+      let thumbKey = existing.thumb_key ?? null;
       if (body.resetImage && existing.fallback_src) {
-        if (existing.media_key) {
-          ctx.waitUntil(env.MEDIA.delete(existing.media_key));
-        }
+        // Safety net: retain previous R2 objects in storage.
         mediaKey = null;
+        thumbKey = null;
       }
 
-      await env.DB.prepare(
-        "UPDATE gallery_items SET media_key = ?, alt = ?, caption = ?, wide = ?, focal_x = ?, focal_y = ?, scale = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
-      )
-        .bind(mediaKey, alt, caption, wide, focalX, focalY, scale, visible, itemId)
-        .run();
+      try {
+        await env.DB.prepare(
+          "UPDATE gallery_items SET media_key = ?, thumb_key = ?, alt = ?, caption = ?, wide = ?, focal_x = ?, focal_y = ?, scale = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+        )
+          .bind(mediaKey, thumbKey, alt, caption, wide, focalX, focalY, scale, visible, itemId)
+          .run();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("thumb_key")) {
+          await env.DB.prepare(
+            "UPDATE gallery_items SET media_key = ?, alt = ?, caption = ?, wide = ?, focal_x = ?, focal_y = ?, scale = ?, visible = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+          )
+            .bind(mediaKey, alt, caption, wide, focalX, focalY, scale, visible, itemId)
+            .run();
+        } else {
+          throw err;
+        }
+      }
 
       const updated = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
         .bind(itemId)
         .first<GalleryItemRow>();
+      writeAuditLog(env, ctx, {
+        site: existing.site,
+        actorEmail: adminEmail,
+        action: "gallery.update",
+        entityType: "gallery_item",
+        entityId: itemId,
+        summary: `Updated gallery photo "${caption || itemId}"`,
+        before: existing,
+        after: updated ?? null,
+      });
       return json({ item: updated ? serializeGalleryItem(updated) : null });
     }
 
     if (method === "DELETE") {
-      const existing = await env.DB.prepare("SELECT media_key FROM gallery_items WHERE id = ?")
+      const existing = await env.DB.prepare("SELECT * FROM gallery_items WHERE id = ?")
         .bind(itemId)
-        .first<{ media_key: string | null }>();
+        .first<GalleryItemRow>();
       if (!existing) return json({ error: "Gallery item not found" }, 404);
 
       await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(itemId).run();
-      if (existing.media_key) {
-        ctx.waitUntil(env.MEDIA.delete(existing.media_key));
-      }
+      // Safety net: retain R2 object so deleted gallery photos can be restored from audit logs.
+      writeAuditLog(env, ctx, {
+        site: existing.site,
+        actorEmail: adminEmail,
+        action: "gallery.delete",
+        entityType: "gallery_item",
+        entityId: itemId,
+        summary: `Deleted gallery photo "${existing.caption || itemId}"`,
+        before: existing,
+      });
       return json({ deleted: true, id: itemId });
     }
   }
 
-  // --- SITE SETTINGS (Stats, Packages, etc.) ---
+  // --- SITE SETTINGS (Stats, Packages, Copy, Theme, etc.) ---
   const settingMatch = path.match(/^\/api\/admin\/site-settings\/([^/]+)$/);
   if (settingMatch) {
     const key = decodeURIComponent(settingMatch[1]).trim();
@@ -1200,6 +1461,11 @@ async function handleAdminApi(
         return json({ error: "value is required" }, 400);
       }
       const site = body.site?.trim() || "main";
+      const existing = await env.DB.prepare(
+        "SELECT * FROM site_settings WHERE site = ? AND key = ?"
+      )
+        .bind(site, key)
+        .first<SiteSettingRow>();
       const serialized = JSON.stringify(body.value);
 
       await env.DB.prepare(
@@ -1212,17 +1478,275 @@ async function handleAdminApi(
         .bind(site, key, serialized)
         .run();
 
+      writeAuditLog(env, ctx, {
+        site,
+        actorEmail: adminEmail,
+        action: "setting.update",
+        entityType: "site_setting",
+        entityId: key,
+        summary: `Updated "${key}"`,
+        before: existing ? safeJsonParse(existing.value_json) : null,
+        after: body.value,
+      });
       return json({ key, value: body.value });
     }
 
     if (method === "DELETE") {
       const url = new URL(request.url);
       const site = url.searchParams.get("site") || "main";
+      const existing = await env.DB.prepare(
+        "SELECT * FROM site_settings WHERE site = ? AND key = ?"
+      )
+        .bind(site, key)
+        .first<SiteSettingRow>();
       await env.DB.prepare("DELETE FROM site_settings WHERE site = ? AND key = ?")
         .bind(site, key)
         .run();
+      writeAuditLog(env, ctx, {
+        site,
+        actorEmail: adminEmail,
+        action: "setting.reset",
+        entityType: "site_setting",
+        entityId: key,
+        summary: `Reset "${key}" to default`,
+        before: existing ? safeJsonParse(existing.value_json) : null,
+      });
       return json({ reset: true, key });
     }
+  }
+
+  // --- AUDIT LOGS & 1-CLICK RESTORE ---
+  if (path === "/api/admin/audit" && method === "GET") {
+    const url = new URL(request.url);
+    const site = url.searchParams.get("site") || "main";
+    const limit = clamp(Number(url.searchParams.get("limit") || 100), 1, 250, 100);
+    try {
+      const { results } = await env.DB.prepare(
+        "SELECT * FROM audit_logs WHERE site = ? ORDER BY created_at DESC LIMIT ?"
+      )
+        .bind(site, limit)
+        .all<AuditLogRow>();
+      return json({ logs: results.map(serializeAuditLog) }, 200, { "cache-control": "no-store" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.includes("no such table")) {
+        return json({ logs: [] }, 200, { "cache-control": "no-store" });
+      }
+      throw err;
+    }
+  }
+
+  const auditRestoreMatch = path.match(/^\/api\/admin\/audit\/([^/]+)\/restore$/);
+  if (auditRestoreMatch && method === "POST") {
+    const logId = decodeURIComponent(auditRestoreMatch[1]);
+    const log = await env.DB.prepare("SELECT * FROM audit_logs WHERE id = ?")
+      .bind(logId)
+      .first<AuditLogRow>();
+    if (!log) return json({ error: "Audit log entry not found" }, 404);
+
+    const before = safeJsonParse(log.before_json);
+    if (log.entity_type === "site_setting") {
+      if (before === null) {
+        await env.DB.prepare("DELETE FROM site_settings WHERE site = ? AND key = ?")
+          .bind(log.site, log.entity_id)
+          .run();
+      } else {
+        await env.DB.prepare(
+          `INSERT INTO site_settings (site, key, value_json)
+           VALUES (?, ?, ?)
+           ON CONFLICT(site, key) DO UPDATE SET
+             value_json = excluded.value_json,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+        )
+          .bind(log.site, log.entity_id, JSON.stringify(before))
+          .run();
+      }
+      writeAuditLog(env, ctx, {
+        site: log.site,
+        actorEmail: adminEmail,
+        action: "audit.restore",
+        entityType: log.entity_type,
+        entityId: log.entity_id,
+        summary: `Restored setting "${log.entity_id}" from audit #${logId.slice(0, 8)}`,
+        after: before,
+      });
+      return json({ restored: true, entityType: log.entity_type, entityId: log.entity_id });
+    }
+
+    if (log.entity_type === "site_image") {
+      if (before === null) {
+        await env.DB.prepare("DELETE FROM site_images WHERE slot = ?").bind(log.entity_id).run();
+      } else {
+        const prev = before as SiteImageRow;
+        await env.DB.prepare(
+          `INSERT INTO site_images (slot, site, media_key, alt, focal_x, focal_y, scale)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(slot) DO UPDATE SET
+             media_key = excluded.media_key,
+             alt = excluded.alt,
+             focal_x = excluded.focal_x,
+             focal_y = excluded.focal_y,
+             scale = excluded.scale,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+        )
+          .bind(
+            prev.slot || log.entity_id,
+            prev.site || log.site,
+            prev.media_key ?? null,
+            prev.alt ?? null,
+            prev.focal_x ?? 50,
+            prev.focal_y ?? 50,
+            prev.scale ?? 1
+          )
+          .run();
+      }
+      writeAuditLog(env, ctx, {
+        site: log.site,
+        actorEmail: adminEmail,
+        action: "audit.restore",
+        entityType: log.entity_type,
+        entityId: log.entity_id,
+        summary: `Restored photo slot "${log.entity_id}" from audit #${logId.slice(0, 8)}`,
+        after: before,
+      });
+      return json({ restored: true, entityType: log.entity_type, entityId: log.entity_id });
+    }
+
+    if (log.entity_type === "gallery_item") {
+      if (before === null) {
+        await env.DB.prepare("DELETE FROM gallery_items WHERE id = ?").bind(log.entity_id).run();
+      } else {
+        const prev = before as GalleryItemRow;
+        try {
+          await env.DB.prepare(
+            `INSERT INTO gallery_items (id, site, media_key, thumb_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               media_key = excluded.media_key,
+               thumb_key = excluded.thumb_key,
+               fallback_src = excluded.fallback_src,
+               alt = excluded.alt,
+               caption = excluded.caption,
+               wide = excluded.wide,
+               focal_x = excluded.focal_x,
+               focal_y = excluded.focal_y,
+               scale = excluded.scale,
+               position = excluded.position,
+               visible = excluded.visible,
+               updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+          )
+            .bind(
+              prev.id || log.entity_id,
+              prev.site || log.site,
+              prev.media_key ?? null,
+              prev.thumb_key ?? null,
+              prev.fallback_src ?? null,
+              prev.alt ?? "",
+              prev.caption ?? "",
+              prev.wide ?? 0,
+              prev.focal_x ?? 50,
+              prev.focal_y ?? 50,
+              prev.scale ?? 1,
+              prev.position ?? 0,
+              prev.visible ?? 1
+            )
+            .run();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "";
+          if (msg.includes("thumb_key")) {
+            await env.DB.prepare(
+              `INSERT INTO gallery_items (id, site, media_key, fallback_src, alt, caption, wide, focal_x, focal_y, scale, position, visible)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 media_key = excluded.media_key,
+                 fallback_src = excluded.fallback_src,
+                 alt = excluded.alt,
+                 caption = excluded.caption,
+                 wide = excluded.wide,
+                 focal_x = excluded.focal_x,
+                 focal_y = excluded.focal_y,
+                 scale = excluded.scale,
+                 position = excluded.position,
+                 visible = excluded.visible,
+                 updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+            )
+              .bind(
+                prev.id || log.entity_id,
+                prev.site || log.site,
+                prev.media_key ?? null,
+                prev.fallback_src ?? null,
+                prev.alt ?? "",
+                prev.caption ?? "",
+                prev.wide ?? 0,
+                prev.focal_x ?? 50,
+                prev.focal_y ?? 50,
+                prev.scale ?? 1,
+                prev.position ?? 0,
+                prev.visible ?? 1
+              )
+              .run();
+          } else {
+            throw err;
+          }
+        }
+      }
+      writeAuditLog(env, ctx, {
+        site: log.site,
+        actorEmail: adminEmail,
+        action: "audit.restore",
+        entityType: log.entity_type,
+        entityId: log.entity_id,
+        summary: `Restored gallery photo "${log.entity_id}" from audit #${logId.slice(0, 8)}`,
+        after: before,
+      });
+      return json({ restored: true, entityType: log.entity_type, entityId: log.entity_id });
+    }
+
+    return json({ error: `Restore is not supported for "${log.entity_type}"` }, 400);
+  }
+
+  // --- FULL SITE SNAPSHOT EXPORT ---
+  if (path === "/api/admin/export" && method === "GET") {
+    const url = new URL(request.url);
+    const site = url.searchParams.get("site") || "main";
+    const [settingsRes, slotsRes, galleryRes, sectionsRes, mediaRes, reviewsRes] =
+      await Promise.all([
+        env.DB.prepare("SELECT * FROM site_settings WHERE site = ?")
+          .bind(site)
+          .all<SiteSettingRow>(),
+        env.DB.prepare("SELECT * FROM site_images WHERE site = ?").bind(site).all<SiteImageRow>(),
+        env.DB.prepare("SELECT * FROM gallery_items WHERE site = ? ORDER BY position ASC")
+          .bind(site)
+          .all<GalleryItemRow>(),
+        env.DB.prepare("SELECT * FROM sections WHERE site = ? ORDER BY position ASC")
+          .bind(site)
+          .all<SectionRow>(),
+        env.DB.prepare("SELECT * FROM media_items ORDER BY position ASC").all<MediaRow>(),
+        env.DB.prepare("SELECT * FROM site_reviews WHERE site = ? ORDER BY created_at DESC")
+          .bind(site)
+          .all<ReviewRow>(),
+      ]);
+
+    return json(
+      {
+        exportedAt: new Date().toISOString(),
+        exportedBy: adminEmail,
+        site,
+        settings: Object.fromEntries(
+          settingsRes.results.map((r) => [r.key, safeJsonParse(r.value_json)])
+        ),
+        siteImages: slotsRes.results.map(serializeSiteImage),
+        gallery: galleryRes.results.map(serializeGalleryItem),
+        sections: sectionsRes.results,
+        media: mediaRes.results.map(serializeMedia),
+        reviews: reviewsRes.results.map(serializeReview),
+      },
+      200,
+      {
+        "cache-control": "no-store",
+        "content-disposition": `attachment; filename="priyankainberlin-snapshot-${new Date().toISOString().slice(0, 10)}.json"`,
+      }
+    );
   }
 
   return json({ error: "Not Found" }, 404);

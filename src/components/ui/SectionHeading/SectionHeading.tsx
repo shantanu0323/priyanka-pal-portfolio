@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
-import { fadeUp, lineReveal, stagger, viewportOnce } from "src/lib/motion";
+import EditableText from "src/components/admin/EditableText";
 import { cx } from "src/lib/cx";
+import { fadeUp, lineReveal, stagger, viewportOnce } from "src/lib/motion";
 import styles from "./SectionHeading.module.less";
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
   index?: string;
   title: ReactNode;
   description?: ReactNode;
+  copyPrefix?: string;
   align?: "left" | "center";
   className?: string;
 };
@@ -18,9 +20,28 @@ export default function SectionHeading({
   index,
   title,
   description,
+  copyPrefix,
   align = "left",
   className,
 }: Props) {
+  const renderedEyebrow = copyPrefix ? (
+    <EditableText copyKey={`${copyPrefix}.eyebrow`} fallback={eyebrow} />
+  ) : (
+    eyebrow
+  );
+  const renderedTitle =
+    copyPrefix && typeof title === "string" ? (
+      <EditableText copyKey={`${copyPrefix}.title`} fallback={title} />
+    ) : (
+      title
+    );
+  const renderedDescription =
+    copyPrefix && typeof description === "string" ? (
+      <EditableText copyKey={`${copyPrefix}.description`} fallback={description} multiline />
+    ) : (
+      description
+    );
+
   return (
     <motion.header
       className={cx(styles.heading, styles[align], className)}
@@ -32,18 +53,18 @@ export default function SectionHeading({
       <motion.p className={styles.eyebrow} variants={fadeUp}>
         {index && <span className={styles.index}>{index}</span>}
         <span className={styles.rule} />
-        {eyebrow}
+        {renderedEyebrow}
       </motion.p>
       <h2 className={styles.title}>
         <span className={styles.mask}>
           <motion.span className={styles.line} variants={lineReveal}>
-            {title}
+            {renderedTitle}
           </motion.span>
         </span>
       </h2>
-      {description && (
+      {renderedDescription && (
         <motion.p className={styles.description} variants={fadeUp}>
-          {description}
+          {renderedDescription}
         </motion.p>
       )}
     </motion.header>

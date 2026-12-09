@@ -1,8 +1,10 @@
 import {
   Check,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
+  History,
   Loader2,
   MessageSquare,
   Pencil,
@@ -22,18 +24,22 @@ import {
   useSiteImages,
   type SiteImageSlotMeta,
 } from "src/components/admin/SiteImagesContext";
+import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Backdrop from "src/components/layout/Backdrop/Backdrop";
 import {
   deleteMedia,
   deleteReview,
+  fetchAuditLogs,
   fetchContent,
   fetchReviews,
   replaceSiteImage,
   resetSiteImage,
+  restoreAuditLog,
   updateMedia,
   updateReview,
   updateSiteImage,
   uploadMedia,
+  type AuditLogItem,
   type LocationSection,
   type SiteReview,
 } from "src/lib/cms";
@@ -52,10 +58,13 @@ export default function AdminDashboard() {
   const router = useRouter();
   const { isAdmin, checked, email, refreshReviews, refreshAuth } = useAdmin();
   const { resolveSlot, refreshImages } = useSiteImages();
-  const [tab, setTab] = useState<"feedback" | "media">("feedback");
+  const { refreshSettings } = useSiteSettings();
+  const [tab, setTab] = useState<"activity" | "feedback" | "media">("activity");
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [reviews, setReviews] = useState<SiteReview[]>([]);
   const [sections, setSections] = useState<LocationSection[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadingSec, setUploadingSec] = useState<string | null>(null);
   const [busySlot, setBusySlot] = useState<string | null>(null);
@@ -98,9 +107,14 @@ export default function AdminDashboard() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [revs, secs] = await Promise.all([fetchReviews(), fetchContent("main", true)]);
+      const [revs, secs, logs] = await Promise.all([
+        fetchReviews(),
+        fetchContent("main", true),
+        fetchAuditLogs("main", 100).catch(() => [] as AuditLogItem[]),
+      ]);
       setReviews(revs);
       setSections(secs);
+      setAuditLogs(logs);
     } finally {
       setLoading(false);
     }
@@ -109,11 +123,16 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!isAdmin) return;
     let active = true;
-    Promise.all([fetchReviews(), fetchContent("main", true)])
-      .then(([revs, secs]) => {
+    Promise.all([
+      fetchReviews(),
+      fetchContent("main", true),
+      fetchAuditLogs("main", 100).catch(() => [] as AuditLogItem[]),
+    ])
+      .then(([revs, secs, logs]) => {
         if (!active) return;
         setReviews(revs);
         setSections(secs);
+        setAuditLogs(logs);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -122,6 +141,19 @@ export default function AdminDashboard() {
       active = false;
     };
   }, [isAdmin]);
+
+  const handleRestore = async (log: AuditLogItem) => {
+    if (!window.confirm(`Restore state from before "${log.summary}"?`)) return;
+    setRestoringId(log.id);
+    try {
+      await restoreAuditLog(log.id);
+      await Promise.all([loadAll(), refreshImages(), refreshSettings()]);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Could not restore change.");
+    } finally {
+      setRestoringId(null);
+    }
+  };
 
   const filteredReviews = reviews.filter((r) => (filter === "all" ? true : r.status === filter));
   const openCount = reviews.filter((r) => r.status === "open").length;
@@ -165,10 +197,18 @@ export default function AdminDashboard() {
             <h1>Dashboard</h1>
             {email && <p className={styles.sub}>Signed in as {email}</p>}
           </div>
-          <Link href="/" className={styles.backBtn}>
-            <ExternalLink size={14} />
-            Open live site
-          </Link>
+          <div className={styles.headerActions}>
+            {isAdmin && (
+              <a href="/api/admin/export" className={styles.backBtn} download>
+                <Download size={14} />
+                Export backup
+              </a>
+            )}
+            <Link href="/" className={styles.backBtn}>
+              <ExternalLink size={14} />
+              Open live site
+            </Link>
+          </div>
         </header>
 
         {!checked ? (
@@ -244,6 +284,15 @@ export default function AdminDashboard() {
             <div className={styles.tabs}>
               <button
                 type="button"
+                className={cx(styles.tab, tab === "activity" && styles.tabActive)}
+                onClick={() => setTab("activity")}
+              >
+                <History size={15} />
+                <span>Activity Log</span>
+                {auditLogs.length > 0 && <span className={styles.count}>{auditLogs.length}</span>}
+              </button>
+              <button
+                type="button"
                 className={cx(styles.tab, tab === "feedback" && styles.tabActive)}
                 onClick={() => setTab("feedback")}
               >
@@ -266,6 +315,72 @@ export default function AdminDashboard() {
                 <Loader2 size={20} className={styles.spin} />
                 <span>Loading…</span>
               </div>
+            ) : tab === "activity" ? (
+              <section className={styles.panel}>
+                <div className={styles.secCard}>
+                  <div className={styles.secHead}>
+                    <div>
+                      <h3>Change History &amp; Recovery</h3>
+                      <p>
+                        Every text, theme, and photo edit is logged here. Replaced or deleted photos
+                        stay safely archived in R2 so you can restore anytime.
+                      </p>
+                    </div>
+                    <button type="button" className={styles.actionBtn} onClick={loadAll}>
+                      <RefreshCw size={13} />
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+
+                  {auditLogs.length === 0 ? (
+                    <div className={styles.stateCard}>
+                      <p>No admin changes recorded yet.</p>
+                    </div>
+                  ) : (
+                    <ul className={styles.auditList}>
+                      {auditLogs.map((log) => {
+                        const canRestore =
+                          log.action !== "audit.restore" &&
+                          (log.entityType === "site_setting" ||
+                            log.entityType === "site_image" ||
+                            log.entityType === "gallery_item");
+                        const isRestoring = restoringId === log.id;
+                        return (
+                          <li key={log.id} className={styles.auditRow}>
+                            <div className={styles.auditMain}>
+                              <div className={styles.auditTop}>
+                                <span className={styles.sectionBadge}>{log.action}</span>
+                                <strong className={styles.auditSummary}>{log.summary}</strong>
+                              </div>
+                              <div className={styles.reviewMeta}>
+                                <span>{log.actorEmail}</span>
+                                <span>·</span>
+                                <span>{new Date(log.createdAt).toLocaleString()}</span>
+                              </div>
+                            </div>
+                            {canRestore && (
+                              <button
+                                type="button"
+                                className={styles.actionBtn}
+                                disabled={isRestoring}
+                                onClick={() => handleRestore(log)}
+                                title="Restore previous state"
+                              >
+                                {isRestoring ? (
+                                  <Loader2 size={13} className={styles.spin} />
+                                ) : (
+                                  <RotateCcw size={13} />
+                                )}
+                                <span>{isRestoring ? "Restoring…" : "Restore"}</span>
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </section>
             ) : tab === "feedback" ? (
               <section className={styles.panel}>
                 <div className={styles.filterBar}>

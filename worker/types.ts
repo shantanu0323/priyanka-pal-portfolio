@@ -155,6 +155,7 @@ export interface GalleryItemRow {
   id: string;
   site: string;
   media_key: string | null;
+  thumb_key?: string | null;
   fallback_src: string | null;
   alt: string;
   caption: string;
@@ -173,4 +174,17 @@ export interface SiteSettingRow {
   key: string;
   value_json: string;
   updated_at: string;
+}
+
+export interface AuditLogRow {
+  id: string;
+  site: string;
+  actor_email: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  summary: string;
+  before_json: string | null;
+  after_json: string | null;
+  created_at: string;
 }

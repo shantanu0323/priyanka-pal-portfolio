@@ -86,37 +86,78 @@
 .groupHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: @space-4;
-  margin-bottom: @space-4;
+  padding-top: @space-5;
+  border-top: 1px solid var(--c-border);
+  margin-bottom: @space-5;
 }
 
 .groupTitleWrap {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: @space-3;
+  flex-direction: column;
+  gap: @space-2;
 }
 
-.locPill {
+.locEyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border-radius: @radius-pill;
-  background: fade(@berry, 10%);
-  border: 1px solid fade(@berry, 26%);
-  color: @berry;
-  font-family: @font-body;
-  font-size: 13px;
+  gap: 7px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--c-accent);
+}
+
+.locIndex {
+  font-variant-numeric: tabular-nums;
+}
+
+.locSep {
+  display: inline-block;
+  width: 18px;
+  height: 1px;
+  background: var(--c-accent-border);
+}
+
+.locCount {
+  color: var(--c-ink-subtle);
+  font-weight: 500;
+}
+
+.groupHeadingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: @space-2 @space-4;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: @font-display;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--c-ink);
 }
 
 .groupSub {
   margin: 0;
-  color: @text-muted;
-  font-size: 15px;
+  font-family: @font-display;
+  font-style: italic;
+  font-size: clamp(17px, 1.8vw, 22px);
+  line-height: 1.2;
+  color: var(--c-ink-muted);
+
+  &::before {
+    content: "— ";
+    font-style: normal;
+    color: var(--c-accent);
+    opacity: 0.7;
+  }
 }
 
 .groupActions {
@@ -129,29 +170,32 @@
 .scrollArrows {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .scrollBtn {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  border: 1px solid @border-strong;
-  background: fade(@ghost, 5%);
-  color: @ghost;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-cream);
+  color: var(--c-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition:
-    background 0.2s @ease-out,
-    border-color 0.2s @ease-out;
+    background 0.25s @ease-out,
+    border-color 0.25s @ease-out,
+    color 0.25s @ease-out,
+    transform 0.25s @ease-out;
   .focus-ring();
 
   &:hover {
-    background: fade(@pear, 14%);
-    border-color: fade(@pear, 45%);
-    color: @pear;
+    background: var(--c-ink);
+    border-color: var(--c-ink);
+    color: var(--c-on-dark);
+    transform: translateY(-1px);
   }
 }
 
@@ -212,7 +256,7 @@
   }
 
   @media (min-width: @bp-lg) {
-    flex: 0 0 calc((100% - 3 * @space-4) / 4);
+    flex: 0 0 calc((100% - 4 * @space-4) / 5);
   }
 }
 
@@ -430,11 +474,11 @@
 .cardMeta {
   position: absolute;
   inset: auto 0 0 0;
-  padding: 56px 18px 18px;
+  padding: 68px 16px 16px;
   background: linear-gradient(
     to top,
-    fade(@cypress-deep, 88%) 0%,
-    fade(@cypress-deep, 48%) 55%,
+    rgba(16, 6, 10, 0.92) 0%,
+    rgba(16, 6, 10, 0.56) 58%,
     transparent 100%
   );
   z-index: 2;
@@ -446,22 +490,31 @@
   h4 {
     margin: 0 0 4px;
     font-family: @font-display;
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 400;
-    line-height: 1.2;
-    color: @on-dark;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    color: var(--c-on-dark);
   }
 
   p {
     margin: 0;
-    font-size: 13px;
-    color: fade(@on-dark, 82%);
-    line-height: 1.4;
+    font-size: 12.5px;
+    color: color-mix(in srgb, var(--c-on-dark) 82%, transparent);
+    line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+}
+
+.metaRule {
+  display: block;
+  width: 22px;
+  height: 1.5px;
+  margin-bottom: 8px;
+  background: var(--c-eyebrow-on-dark);
 }
 
 .cardControls {
@@ -612,7 +665,7 @@
   }
 
   @media (min-width: @bp-lg) {
-    flex: 0 0 calc((100% - 3 * @space-4) / 4);
+    flex: 0 0 calc((100% - 4 * @space-4) / 5);
   }
 
   strong {

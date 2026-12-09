@@ -12,6 +12,7 @@ import {
   fetchSiteSettings,
   saveSiteSetting,
   type PackagesSettings,
+  type ReelsSettings,
   type StatsSettings,
 } from "src/lib/cms";
 import {
@@ -33,14 +34,33 @@ const DEFAULT_PACKAGES: PackagesSettings = {
   items: site.packages.items.map((p) => ({ ...p, features: [...p.features] })),
 };
 
+const DEFAULT_REELS: ReelsSettings = {
+  items: site.reels.items.map((r) => ({
+    id: r.code,
+    url: `https://www.instagram.com/${r.kind}/${r.code}/`,
+    kind: r.kind,
+    title: r.title,
+    brand: r.brand,
+    meta: r.meta,
+    caption: r.caption,
+    defaultPhotoSrc: r.photo.src,
+    defaultPhotoAlt: r.photo.alt,
+  })),
+};
+
 type SiteSettingsContextValue = {
   stats: StatsSettings;
   statsCustomized: boolean;
   packages: PackagesSettings;
   packagesCustomized: boolean;
+  reels: ReelsSettings;
+  reelsCustomized: boolean;
   theme: ThemeId;
   savingTheme: boolean;
   saveTheme: (next: ThemeId) => Promise<void>;
+  copy: Record<string, string>;
+  getCopy: (key: string, fallback: string) => string;
+  saveCopy: (key: string, value: string) => Promise<void>;
   loaded: boolean;
   refreshSettings: () => Promise<void>;
 };
@@ -50,9 +70,14 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   statsCustomized: false,
   packages: DEFAULT_PACKAGES,
   packagesCustomized: false,
+  reels: DEFAULT_REELS,
+  reelsCustomized: false,
   theme: DEFAULT_THEME,
   savingTheme: false,
   saveTheme: async () => {},
+  copy: {},
+  getCopy: (_key, fallback) => fallback,
+  saveCopy: async () => {},
   loaded: false,
   refreshSettings: async () => {},
 });
@@ -134,6 +159,36 @@ function parsePackages(raw: unknown): PackagesSettings | null {
   };
 }
 
+function parseReels(raw: unknown): ReelsSettings | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<ReelsSettings>;
+  if (!Array.isArray(obj.items) || obj.items.length === 0) return null;
+  const items = obj.items
+    .filter((item): item is ReelsSettings["items"][number] =>
+      Boolean(item && typeof item === "object")
+    )
+    .map((item, idx) => {
+      const url = typeof item.url === "string" ? item.url.trim() : "";
+      const kind: "reel" | "p" = item.kind === "p" || /\/p\//i.test(url) ? "p" : "reel";
+      return {
+        id: typeof item.id === "string" && item.id.trim() ? item.id.trim() : `reel-${idx + 1}`,
+        url: url || site.instagram,
+        kind,
+        title: typeof item.title === "string" ? item.title : "",
+        brand: typeof item.brand === "string" ? item.brand : undefined,
+        meta: typeof item.meta === "string" ? item.meta : undefined,
+        caption: typeof item.caption === "string" ? item.caption : "",
+        defaultPhotoSrc:
+          typeof item.defaultPhotoSrc === "string" ? item.defaultPhotoSrc : undefined,
+        defaultPhotoAlt:
+          typeof item.defaultPhotoAlt === "string" ? item.defaultPhotoAlt : undefined,
+      };
+    })
+    .filter((r) => r.title || r.url);
+  if (items.length === 0) return null;
+  return { items };
+}
+
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const [rawSettings, setRawSettings] = useState<Record<string, unknown>>({});
   const [themeOverride, setThemeOverride] = useState<ThemeId | null>(null);
@@ -165,6 +220,16 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
 
   const parsedStats = useMemo(() => parseStats(rawSettings.stats), [rawSettings.stats]);
   const parsedPackages = useMemo(() => parsePackages(rawSettings.packages), [rawSettings.packages]);
+  const parsedReels = useMemo(() => parseReels(rawSettings.reels), [rawSettings.reels]);
+  const copy = useMemo<Record<string, string>>(() => {
+    const raw = rawSettings.copy;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v === "string") out[k] = v;
+    }
+    return out;
+  }, [rawSettings.copy]);
   const serverTheme: ThemeId = isThemeId(rawSettings.theme) ? rawSettings.theme : DEFAULT_THEME;
   const theme: ThemeId = themeOverride ?? serverTheme;
 
@@ -173,6 +238,29 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     applyDocumentTheme(theme);
     writeCachedTheme(theme);
   }, [theme, loaded, themeOverride]);
+
+  const getCopy = useCallback(
+    (key: string, fallback: string) => {
+      const val = copy[key];
+      return val !== undefined ? val : fallback;
+    },
+    [copy]
+  );
+
+  const saveCopy = useCallback(
+    async (key: string, value: string) => {
+      const nextCopy = { ...copy, [key]: value };
+      setRawSettings((prev) => ({ ...prev, copy: nextCopy }));
+      try {
+        await saveSiteSetting("copy", nextCopy, "main");
+      } catch (err) {
+        // Revert optimistic update on error
+        setRawSettings((prev) => ({ ...prev, copy }));
+        throw err;
+      }
+    },
+    [copy]
+  );
 
   const saveTheme = useCallback(async (next: ThemeId) => {
     setThemeOverride(next);
@@ -194,13 +282,30 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       statsCustomized: parsedStats !== null,
       packages: parsedPackages ?? DEFAULT_PACKAGES,
       packagesCustomized: parsedPackages !== null,
+      reels: parsedReels ?? DEFAULT_REELS,
+      reelsCustomized: parsedReels !== null,
       theme,
       savingTheme,
       saveTheme,
+      copy,
+      getCopy,
+      saveCopy,
       loaded,
       refreshSettings,
     }),
-    [parsedStats, parsedPackages, theme, savingTheme, saveTheme, loaded, refreshSettings]
+    [
+      parsedStats,
+      parsedPackages,
+      parsedReels,
+      theme,
+      savingTheme,
+      saveTheme,
+      copy,
+      getCopy,
+      saveCopy,
+      loaded,
+      refreshSettings,
+    ]
   );
 
   return <SiteSettingsContext.Provider value={value}>{children}</SiteSettingsContext.Provider>;

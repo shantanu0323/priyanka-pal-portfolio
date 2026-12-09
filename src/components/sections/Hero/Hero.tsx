@@ -2,6 +2,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowDown, ArrowUpRight, Play } from "lucide-react";
 import { useRef } from "react";
 import EditableImage from "src/components/admin/EditableImage";
+import EditableText from "src/components/admin/EditableText";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
 import Tag from "src/components/ui/Tag/Tag";
@@ -40,36 +41,39 @@ export default function Hero() {
         <motion.div variants={fadeUp}>
           <Tag tone="pear">
             <span className={styles.pulse} aria-hidden />
-            {hero.eyebrow}
+            <EditableText copyKey="hero.eyebrow" fallback={hero.eyebrow} />
           </Tag>
         </motion.div>
 
         <h1 className={styles.title}>
           <span className={styles.mask}>
             <motion.span className={styles.line} variants={lineReveal}>
-              {name.first}
+              <EditableText copyKey="name.first" fallback={name.first} />
             </motion.span>
           </span>
           <span className={styles.mask}>
             <motion.span className={styles.line} variants={lineReveal}>
-              <em>{name.last}</em>.
+              <em>
+                <EditableText copyKey="name.last" fallback={name.last} />
+              </em>
+              .
             </motion.span>
           </span>
         </h1>
 
         <motion.p className={styles.headline} variants={fadeUp}>
-          {hero.headline}
+          <EditableText copyKey="hero.headline" fallback={hero.headline} multiline />
         </motion.p>
         <motion.p className={styles.supporting} variants={fadeUp}>
-          {hero.supporting}
+          <EditableText copyKey="hero.supporting" fallback={hero.supporting} multiline />
         </motion.p>
 
         <motion.div className={styles.ctas} variants={fadeUp}>
           <Button href={hero.primaryCta.href} size="lg" magnetic icon={<ArrowUpRight />}>
-            {hero.primaryCta.label}
+            <EditableText copyKey="hero.primaryCta" fallback={hero.primaryCta.label} />
           </Button>
           <Button href={hero.secondaryCta.href} size="lg" variant="ghost" icon={<Play />}>
-            {hero.secondaryCta.label}
+            <EditableText copyKey="hero.secondaryCta" fallback={hero.secondaryCta.label} />
           </Button>
         </motion.div>
       </motion.div>
@@ -138,7 +142,9 @@ export default function Hero() {
           transition={{ duration: 0.8, delay: 1, ease }}
         >
           <strong>{badgePrimaryValue}</strong>
-          <span>{hero.badge.label}</span>
+          <span>
+            <EditableText copyKey="hero.badge.label" fallback={hero.badge.label} />
+          </span>
         </motion.div>
         <motion.div
           className={styles.badgeAlt}
@@ -147,7 +153,12 @@ export default function Hero() {
           transition={{ duration: 0.8, delay: 1.15, ease }}
         >
           <strong>{badgeSecondaryValue}</strong>
-          <span>{hero.badgeSecondary.label}</span>
+          <span>
+            <EditableText
+              copyKey="hero.badgeSecondary.label"
+              fallback={hero.badgeSecondary.label}
+            />
+          </span>
         </motion.div>
       </div>
 

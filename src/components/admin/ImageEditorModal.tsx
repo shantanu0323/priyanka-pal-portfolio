@@ -1,6 +1,7 @@
-import { Crosshair, Loader2, RefreshCw, RotateCcw, Save, X } from "lucide-react";
+import { Crosshair, Loader2, RefreshCw, RotateCcw, RotateCw, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { isImageFile, rotateImageFromUrl } from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import styles from "./ImageEditorModal.module.less";
 
@@ -16,6 +17,7 @@ export type ImageEditorSaveValues = {
 type Props = {
   title: string;
   src: string;
+  previewSrc?: string;
   aspectRatio?: string;
   initialAlt: string;
   initialFocalX: number;
@@ -36,6 +38,7 @@ type Props = {
 export default function ImageEditorModal({
   title,
   src,
+  previewSrc,
   aspectRatio = "3 / 4",
   initialAlt,
   initialFocalX,
@@ -58,6 +61,7 @@ export default function ImageEditorModal({
   const [focalX, setFocalX] = useState(initialFocalX);
   const [focalY, setFocalY] = useState(initialFocalY);
   const [scale, setScale] = useState(initialScale);
+  const [rotation, setRotation] = useState(0);
   const [saving, setSaving] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -91,14 +95,15 @@ export default function ImageEditorModal({
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file (JPG, PNG, WebP, etc.).");
+    if (!isImageFile(file)) {
+      setError("Please choose an image file (JPG, PNG, WebP, HEIC, etc.).");
       return;
     }
     setError(null);
     setReplacing(true);
     try {
       await onReplaceFile(file);
+      setRotation(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not replace image.");
     } finally {
@@ -112,6 +117,10 @@ export default function ImageEditorModal({
     setError(null);
     setSaving(true);
     try {
+      if (rotation !== 0) {
+        const rotatedFile = await rotateImageFromUrl(src, rotation);
+        await onReplaceFile(rotatedFile);
+      }
       await onSave({
         alt,
         focalX,
@@ -202,11 +211,17 @@ export default function ImageEditorModal({
             }}
           >
             <img
-              src={src}
+              src={previewSrc || src}
               alt={alt}
               style={{
                 objectPosition: `${focalX}% ${focalY}%`,
-                transform: scale !== 1 ? `scale(${scale})` : undefined,
+                transform:
+                  [
+                    scale !== 1 ? `scale(${scale})` : "",
+                    rotation !== 0 ? `rotate(${rotation}deg)` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined,
                 transformOrigin: `${focalX}% ${focalY}%`,
               }}
             />
@@ -240,10 +255,33 @@ export default function ImageEditorModal({
           <button
             type="button"
             className={styles.ghostBtn}
+            disabled={saving || replacing}
+            onClick={() => setRotation((r) => (r + 270) % 360)}
+            title="Rotate 90° left"
+          >
+            <RotateCcw size={13} />
+            <span>Rotate left</span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.ghostBtn}
+            disabled={saving || replacing}
+            onClick={() => setRotation((r) => (r + 90) % 360)}
+            title="Rotate 90° right"
+          >
+            <RotateCw size={13} />
+            <span>Rotate right</span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.ghostBtn}
             onClick={() => {
               setFocalX(50);
               setFocalY(50);
               setScale(1);
+              setRotation(0);
             }}
           >
             <Crosshair size={13} />

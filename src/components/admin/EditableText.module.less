@@ -1,0 +1,27 @@
+@import "../../styles/tokens.less";
+
+.editable {
+  display: inline;
+  cursor: text;
+  border-radius: 4px;
+  outline: 1.5px dashed transparent;
+  outline-offset: 3px;
+  transition:
+    outline-color 0.18s ease,
+    background-color 0.18s ease;
+
+  &:hover {
+    outline-color: fade(@pear, 70%);
+    background: fade(@pear, 10%);
+  }
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    opacity: 0.45;
+  }
+}
+
+.focused {
+  outline: 2px solid @pear;
+  background: fade(@pear, 14%);
+}

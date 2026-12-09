@@ -210,6 +210,7 @@ function MediaCard({
 
         {hasMeta && (
           <div className={styles.cardMeta}>
+            <span className={styles.metaRule} aria-hidden />
             {item.title && <h4>{item.title}</h4>}
             {item.caption && <p>{item.caption}</p>}
           </div>
@@ -739,11 +740,22 @@ export default function VideoCarousels() {
                   </form>
                 ) : (
                   <div className={styles.groupTitleWrap}>
-                    <span className={styles.locPill}>
-                      <MapPin size={12} />
-                      {section.title}
+                    <span className={styles.locEyebrow}>
+                      <span className={styles.locIndex}>{String(secIdx + 1).padStart(2, "0")}</span>
+                      <span className={styles.locSep} aria-hidden />
+                      <MapPin size={11} />
+                      <span>Destination</span>
+                      {section.items.length > 0 && (
+                        <span className={styles.locCount}>
+                          · {section.items.length}{" "}
+                          {section.items.length === 1 ? "story" : "stories"}
+                        </span>
+                      )}
                     </span>
-                    {section.subtitle && <p className={styles.groupSub}>{section.subtitle}</p>}
+                    <div className={styles.groupHeadingRow}>
+                      <h3 className={styles.groupTitle}>{section.title}</h3>
+                      {section.subtitle && <p className={styles.groupSub}>{section.subtitle}</p>}
+                    </div>
                   </div>
                 )}
 
@@ -807,7 +819,7 @@ export default function VideoCarousels() {
                     </div>
                   )}
 
-                  {section.items.length > 1 && (
+                  {section.items.length > 5 && (
                     <div className={styles.scrollArrows}>
                       <button
                         type="button"

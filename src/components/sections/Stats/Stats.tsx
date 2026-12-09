@@ -42,7 +42,7 @@ function parseDraft(draft: StatDraft): StatItem {
 }
 
 export default function Stats() {
-  const { isAdmin, mode } = useAdmin();
+  const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
   const { stats, statsCustomized, refreshSettings } = useSiteSettings();
 
@@ -65,11 +65,13 @@ export default function Stats() {
     setSaving(true);
     setError(null);
     try {
-      await saveSiteSetting("stats", {
-        items: drafts.map(parseDraft),
-        note: noteDraft.trim(),
+      await trackSave("Saving monthly stats…", async () => {
+        await saveSiteSetting("stats", {
+          items: drafts.map(parseDraft),
+          note: noteDraft.trim(),
+        });
+        await refreshSettings();
       });
-      await refreshSettings();
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save stats.");
@@ -103,6 +105,7 @@ export default function Stats() {
             index="04"
             title={staticStats.title}
             description={staticStats.description}
+            copyPrefix="stats"
           />
           {editMode && !editing && (
             <button

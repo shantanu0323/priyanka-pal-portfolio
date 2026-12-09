@@ -46,7 +46,7 @@ function toDrafts(items: PackageItem[]): PackageDraft[] {
 }
 
 export default function Packages() {
-  const { isAdmin, mode } = useAdmin();
+  const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
   const { packages, packagesCustomized, refreshSettings } = useSiteSettings();
 
@@ -124,12 +124,14 @@ export default function Packages() {
     setSaving(true);
     setError(null);
     try {
-      await saveSiteSetting("packages", {
-        description: descriptionDraft.trim(),
-        highlightLabel: highlightLabelDraft.trim() || "Most popular",
-        items: cleanedItems,
+      await trackSave("Saving packages…", async () => {
+        await saveSiteSetting("packages", {
+          description: descriptionDraft.trim(),
+          highlightLabel: highlightLabelDraft.trim() || "Most popular",
+          items: cleanedItems,
+        });
+        await refreshSettings();
       });
-      await refreshSettings();
       setEditing(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save packages.");
@@ -163,6 +165,7 @@ export default function Packages() {
             index="05"
             title={staticPackages.title}
             description={packages.description}
+            copyPrefix="packages"
           />
           {editMode && !editing && (
             <button

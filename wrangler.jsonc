@@ -3,6 +3,12 @@
   "name": "priyanka-pal-portfolio",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-12",
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+    },
+  },
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",
