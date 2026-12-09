@@ -1,9 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { cx } from "src/lib/cx";
 import styles from "./PhotoLoader.module.less";
 
 export function useImageLoaded(src: string) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const currentSrcRef = useRef(src);
+  useEffect(() => {
+    currentSrcRef.current = src;
+  }, [src]);
   const loaded = !src || loadedSrc === src;
 
   const imgRef = useCallback(
@@ -15,9 +19,26 @@ export function useImageLoaded(src: string) {
     [src]
   );
 
-  const onLoad = useCallback(() => {
-    setLoadedSrc(src);
-  }, [src]);
+  const onLoad = useCallback(
+    (e: SyntheticEvent<HTMLImageElement>) => {
+      const img = e.currentTarget;
+      const targetSrc = src;
+      const reveal = () => {
+        window.requestAnimationFrame(() => {
+          if (currentSrcRef.current === targetSrc) {
+            setLoadedSrc(targetSrc);
+          }
+        });
+      };
+
+      if (typeof img.decode === "function") {
+        img.decode().then(reveal, reveal);
+      } else {
+        reveal();
+      }
+    },
+    [src]
+  );
 
   const onError = useCallback(() => {
     setLoadedSrc(src);
