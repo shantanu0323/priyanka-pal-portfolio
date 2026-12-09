@@ -35,33 +35,43 @@ async function d1Query<T>(sql: string): Promise<T[]> {
   return parsed[0]?.results ?? [];
 }
 
-async function getDimensions(filePath: string): Promise<{ w: number; h: number }> {
-  const out = await run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", filePath]);
-  const wMatch = out.match(/pixelWidth:\s*(\d+)/);
-  const hMatch = out.match(/pixelHeight:\s*(\d+)/);
-  return {
-    w: wMatch ? Number(wMatch[1]) : 0,
-    h: hMatch ? Number(hMatch[1]) : 0,
-  };
-}
-
 async function toWebp(
   inputPath: string,
   outWebpPath: string,
   maxDim: number,
   quality: number
 ): Promise<void> {
-  const tmpJpg = `${outWebpPath}.tmp.jpg`;
-  const { w, h } = await getDimensions(inputPath);
-  const longest = Math.max(w, h);
-  const sipsArgs = ["sips", "-s", "format", "jpeg", "-s", "formatOptions", "96"];
-  if (longest > maxDim) {
-    sipsArgs.push("-Z", String(maxDim));
-  }
-  sipsArgs.push(inputPath, "--out", tmpJpg);
-  await run(sipsArgs);
-  await run(["cwebp", "-quiet", "-q", String(quality), "-m", "4", tmpJpg, "-o", outWebpPath]);
-  rmSync(tmpJpg, { force: true });
+  const preJpg = `${outWebpPath}.pre.jpg`;
+  const uprightJpg = `${outWebpPath}.upright.jpg`;
+  // Convert HEIC/etc. via sips if needed, then bake EXIF orientation + resize with ffmpeg
+  await run([
+    "sips",
+    "-s",
+    "format",
+    "jpeg",
+    "-s",
+    "formatOptions",
+    "96",
+    inputPath,
+    "--out",
+    preJpg,
+  ]);
+  await run([
+    "ffmpeg",
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    preJpg,
+    "-vf",
+    `scale='min(${maxDim},iw)':'min(${maxDim},ih)':force_original_aspect_ratio=decrease`,
+    "-q:v",
+    "2",
+    uprightJpg,
+  ]);
+  await run(["cwebp", "-quiet", "-q", String(quality), "-m", "4", uprightJpg, "-o", outWebpPath]);
+  rmSync(preJpg, { force: true });
+  rmSync(uprightJpg, { force: true });
 }
 
 async function uploadToR2(key: string, filePath: string): Promise<void> {
