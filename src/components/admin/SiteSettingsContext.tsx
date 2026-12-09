@@ -48,6 +48,26 @@ const DEFAULT_REELS: ReelsSettings = {
   })),
 };
 
+export const DEFAULT_GALLERY_SPEED = 30;
+export const GALLERY_SPEED_MIN = 0;
+export const GALLERY_SPEED_MAX = 120;
+
+function clampGallerySpeed(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_GALLERY_SPEED;
+  return Math.round(Math.min(GALLERY_SPEED_MAX, Math.max(GALLERY_SPEED_MIN, n)));
+}
+
+function parseGallerySpeed(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return clampGallerySpeed(raw);
+  }
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as { marqueeSpeed?: unknown };
+  if (obj.marqueeSpeed === undefined) return null;
+  return clampGallerySpeed(obj.marqueeSpeed);
+}
+
 type SiteSettingsContextValue = {
   stats: StatsSettings;
   statsCustomized: boolean;
@@ -58,6 +78,9 @@ type SiteSettingsContextValue = {
   theme: ThemeId;
   savingTheme: boolean;
   saveTheme: (next: ThemeId) => Promise<void>;
+  gallerySpeed: number;
+  savingGallerySpeed: boolean;
+  saveGallerySpeed: (pxPerSec: number) => Promise<void>;
   copy: Record<string, string>;
   getCopy: (key: string, fallback: string) => string;
   saveCopy: (key: string, value: string) => Promise<void>;
@@ -75,6 +98,9 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   theme: DEFAULT_THEME,
   savingTheme: false,
   saveTheme: async () => {},
+  gallerySpeed: DEFAULT_GALLERY_SPEED,
+  savingGallerySpeed: false,
+  saveGallerySpeed: async () => {},
   copy: {},
   getCopy: (_key, fallback) => fallback,
   saveCopy: async () => {},
@@ -193,6 +219,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const [rawSettings, setRawSettings] = useState<Record<string, unknown>>({});
   const [themeOverride, setThemeOverride] = useState<ThemeId | null>(null);
   const [savingTheme, setSavingTheme] = useState(false);
+  const [gallerySpeedOverride, setGallerySpeedOverride] = useState<number | null>(null);
+  const [savingGallerySpeed, setSavingGallerySpeed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const refreshSettings = useCallback(async () => {
@@ -232,6 +260,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   }, [rawSettings.copy]);
   const serverTheme: ThemeId = isThemeId(rawSettings.theme) ? rawSettings.theme : DEFAULT_THEME;
   const theme: ThemeId = themeOverride ?? serverTheme;
+  const serverGallerySpeed = useMemo(
+    () => parseGallerySpeed(rawSettings.gallery) ?? DEFAULT_GALLERY_SPEED,
+    [rawSettings.gallery]
+  );
+  const gallerySpeed = gallerySpeedOverride ?? serverGallerySpeed;
 
   useEffect(() => {
     if (!loaded && !themeOverride) return;
@@ -276,6 +309,19 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const saveGallerySpeed = useCallback(async (pxPerSec: number) => {
+    const clamped = clampGallerySpeed(pxPerSec);
+    setGallerySpeedOverride(clamped);
+    setSavingGallerySpeed(true);
+    try {
+      await saveSiteSetting("gallery", { marqueeSpeed: clamped }, "main");
+      setRawSettings((prev) => ({ ...prev, gallery: { marqueeSpeed: clamped } }));
+    } finally {
+      setGallerySpeedOverride(null);
+      setSavingGallerySpeed(false);
+    }
+  }, []);
+
   const value = useMemo<SiteSettingsContextValue>(
     () => ({
       stats: parsedStats ?? DEFAULT_STATS,
@@ -287,6 +333,9 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       savingTheme,
       saveTheme,
+      gallerySpeed,
+      savingGallerySpeed,
+      saveGallerySpeed,
       copy,
       getCopy,
       saveCopy,
@@ -300,6 +349,9 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       savingTheme,
       saveTheme,
+      gallerySpeed,
+      savingGallerySpeed,
+      saveGallerySpeed,
       copy,
       getCopy,
       saveCopy,

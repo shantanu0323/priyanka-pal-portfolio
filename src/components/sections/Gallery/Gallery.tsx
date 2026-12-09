@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Gauge,
   Loader2,
   Pencil,
   Plus,
@@ -22,6 +23,11 @@ import ImageEditorModal, {
   type ImageEditorSaveValues,
 } from "src/components/admin/ImageEditorModal";
 import { useSiteImages, type ResolvedGalleryItem } from "src/components/admin/SiteImagesContext";
+import {
+  GALLERY_SPEED_MAX,
+  GALLERY_SPEED_MIN,
+  useSiteSettings,
+} from "src/components/admin/SiteSettingsContext";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import {
@@ -47,8 +53,13 @@ import styles from "./Gallery.module.less";
 const { gallery } = site;
 
 const DRAG_THRESHOLD_PX = 6;
-const TOP_ROW_PX_PER_SEC = 30;
-const BOTTOM_ROW_PX_PER_SEC = 27;
+const SPEED_PRESETS = [
+  { label: "Off", value: 0 },
+  { label: "Slow", value: 16 },
+  { label: "Medium", value: 30 },
+  { label: "Fast", value: 55 },
+  { label: "Brisk", value: 85 },
+] as const;
 
 function LightboxImage({ src, thumbSrc, alt }: { src: string; thumbSrc: string; alt: string }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(src === thumbSrc ? src : null);
@@ -174,7 +185,7 @@ function ScrollableMarqueeRow({
 
   // Constant pixel-per-second auto-scroll loop, independent of photo count.
   useEffect(() => {
-    if (editMode) return;
+    if (editMode || pxPerSec <= 0) return;
     const el = scrollerRef.current;
     if (!el) return;
 
@@ -286,8 +297,20 @@ export default function Gallery() {
   const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
   const { gallery: items, ensureGallerySeeded, refreshImages } = useSiteImages();
+  const { gallerySpeed, savingGallerySpeed, saveGallerySpeed } = useSiteSettings();
+  const [speedDraft, setSpeedDraft] = useState<number | null>(null);
+  const displaySpeed = speedDraft ?? gallerySpeed;
   const topRowReveal = useRevealGroup();
   const bottomRowReveal = useRevealGroup();
+
+  const commitGallerySpeed = async (next: number) => {
+    setSpeedDraft(null);
+    if (next === gallerySpeed) return;
+    await trackSave(
+      next === 0 ? "Pausing gallery marquee…" : `Setting gallery speed to ${next} px/s…`,
+      () => saveGallerySpeed(next)
+    );
+  };
 
   const [open, setOpen] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -809,28 +832,74 @@ export default function Gallery() {
             copyPrefix="gallery"
           />
           {editMode && (
-            <label className={styles.addPhotoBtn} data-admin-ui="true">
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                disabled={uploading}
-                onChange={(e) => {
-                  handleUploadNew(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              {uploading ? <Loader2 size={15} className={styles.spin} /> : <Plus size={15} />}
-              <span>{uploading ? "Uploading…" : "Add gallery photo"}</span>
-            </label>
+            <div className={styles.headControls} data-admin-ui="true">
+              <div className={styles.speedControl} aria-label="Gallery marquee speed">
+                <div className={styles.speedHeader}>
+                  <Gauge size={13} aria-hidden />
+                  <span>Marquee speed</span>
+                  <strong>{displaySpeed === 0 ? "Paused" : `${displaySpeed} px/s`}</strong>
+                </div>
+                <div className={styles.speedPresets} role="group" aria-label="Speed presets">
+                  {SPEED_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={cx(
+                        styles.speedPill,
+                        displaySpeed === preset.value && styles.speedPillActive
+                      )}
+                      disabled={savingGallerySpeed}
+                      onClick={() => commitGallerySpeed(preset.value)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="range"
+                  className={styles.speedSlider}
+                  min={GALLERY_SPEED_MIN}
+                  max={GALLERY_SPEED_MAX}
+                  step={2}
+                  value={displaySpeed}
+                  disabled={savingGallerySpeed}
+                  aria-label="Custom marquee speed in pixels per second"
+                  onChange={(e) => setSpeedDraft(Number(e.target.value))}
+                  onPointerUp={() => {
+                    if (speedDraft !== null) commitGallerySpeed(speedDraft);
+                  }}
+                  onKeyUp={() => {
+                    if (speedDraft !== null) commitGallerySpeed(speedDraft);
+                  }}
+                  onBlur={() => {
+                    if (speedDraft !== null) commitGallerySpeed(speedDraft);
+                  }}
+                />
+              </div>
+
+              <label className={styles.addPhotoBtn}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  disabled={uploading}
+                  onChange={(e) => {
+                    handleUploadNew(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                {uploading ? <Loader2 size={15} className={styles.spin} /> : <Plus size={15} />}
+                <span>{uploading ? "Uploading…" : "Add gallery photo"}</span>
+              </label>
+            </div>
           )}
         </div>
 
         <Reveal className={styles.rows}>
           <ScrollableMarqueeRow
             direction={1}
-            pxPerSec={TOP_ROW_PX_PER_SEC}
+            pxPerSec={gallerySpeed}
             paused={isOpen}
             editMode={editMode}
           >
@@ -843,7 +912,7 @@ export default function Gallery() {
           {bottomRowItems.length > 0 && (
             <ScrollableMarqueeRow
               direction={-1}
-              pxPerSec={BOTTOM_ROW_PX_PER_SEC}
+              pxPerSec={Math.round(gallerySpeed * 0.9)}
               paused={isOpen}
               editMode={editMode}
             >

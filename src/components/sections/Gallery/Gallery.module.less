@@ -58,11 +58,103 @@
   }
 }
 
+.headControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: @space-3;
+  margin-bottom: @space-5;
+}
+
+.speedControl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: @radius-md;
+  border: 1px solid color-mix(in srgb, var(--c-on-dark) 18%, transparent);
+  background: color-mix(in srgb, var(--c-on-dark) 6%, transparent);
+  color: var(--c-on-dark);
+  min-width: 240px;
+}
+
+.speedHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: @font-body;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c-on-dark) 78%, transparent);
+
+  svg {
+    color: var(--c-eyebrow-on-dark);
+  }
+
+  strong {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: var(--c-eyebrow-on-dark);
+  }
+}
+
+.speedPresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.speedPill {
+  border: 1px solid color-mix(in srgb, var(--c-on-dark) 20%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--c-on-dark) 82%, transparent);
+  border-radius: @radius-pill;
+  padding: 3px 9px;
+  font-family: @font-body;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s @ease-out,
+    border-color 0.2s @ease-out,
+    color 0.2s @ease-out;
+
+  &:hover:not(:disabled) {
+    border-color: var(--c-eyebrow-on-dark);
+    color: var(--c-on-dark);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.speedPillActive {
+  background: var(--c-eyebrow-on-dark);
+  border-color: var(--c-eyebrow-on-dark);
+  color: var(--c-ink-deep);
+
+  &:hover:not(:disabled) {
+    color: var(--c-ink-deep);
+  }
+}
+
+.speedSlider {
+  width: 100%;
+  accent-color: var(--c-eyebrow-on-dark);
+  cursor: pointer;
+  margin: 0;
+}
+
 .addPhotoBtn {
   display: inline-flex;
   align-items: center;
   gap: @space-2;
-  margin-bottom: @space-5;
   padding: 10px 18px;
   border-radius: @radius-pill;
   border: 1px solid var(--c-eyebrow-on-dark);
