@@ -608,7 +608,7 @@ export async function deleteSection(id: string): Promise<void> {
 
 async function prepareCarouselMedia(file: File): Promise<{ file: File; poster: File | null }> {
   if (isImageFile(file)) {
-    const optimized = await optimizeImageFile(file, 2400, 0.92);
+    const optimized = await optimizeImageFile(file, 1200, 0.86);
     return { file: optimized, poster: null };
   }
   if (isVideoFile(file)) {

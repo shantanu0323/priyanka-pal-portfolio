@@ -119,8 +119,16 @@ async function main() {
     "SELECT slot, site, media_key FROM site_images WHERE media_key IS NOT NULL AND media_key NOT LIKE '%.webp'"
   );
 
+  const locationPhotoRows = await d1Query<{
+    id: string;
+    section_id: string;
+    media_key: string;
+  }>(
+    "SELECT id, section_id, media_key FROM media_items WHERE type = 'photo' AND media_key IS NOT NULL AND media_key NOT LIKE '%.webp'"
+  );
+
   console.log(
-    `Found ${galleryRows.length} gallery item(s) and ${slotRows.length} site slot(s) to optimize.`
+    `Found ${galleryRows.length} gallery item(s), ${slotRows.length} site slot(s), and ${locationPhotoRows.length} location photo(s) to optimize.`
   );
 
   const sqlStatements: string[] = [];
@@ -189,6 +197,43 @@ async function main() {
     }
   }
 
+  let doneLocations = 0;
+  let failedLocations = 0;
+
+  await mapPool(locationPhotoRows, CONCURRENCY, async (row) => {
+    const ext = row.media_key.split(".").pop() || "bin";
+    const srcPath = join(TMP_DIR, `loc-${row.id}.${ext}`);
+    const outPath = join(TMP_DIR, `loc-${row.id}.webp`);
+    try {
+      const res = await fetch(`${ORIGIN}/media/${row.media_key}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${row.media_key}`);
+      const rawBuf = Buffer.from(await res.arrayBuffer());
+      await writeFile(srcPath, rawBuf);
+
+      await toWebp(srcPath, outPath, 1200, 86);
+
+      const newMediaKey = `main/${row.section_id}/${row.id}-opt.webp`;
+      await uploadToR2(newMediaKey, outPath);
+
+      sqlStatements.push(
+        `UPDATE media_items SET media_key = '${sqlEscape(newMediaKey)}', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = '${sqlEscape(row.id)}';`
+      );
+      doneLocations += 1;
+      console.log(
+        `[location ${doneLocations}/${locationPhotoRows.length}] OK ${row.id} (${(rawBuf.length / 1024).toFixed(0)} KB ${ext} -> webp)`
+      );
+    } catch (err) {
+      failedLocations += 1;
+      console.error(
+        `[location FAIL] ${row.id} (${row.media_key}):`,
+        err instanceof Error ? err.message : String(err)
+      );
+    } finally {
+      rmSync(srcPath, { force: true });
+      rmSync(outPath, { force: true });
+    }
+  });
+
   if (sqlStatements.length > 0) {
     const sqlFile = join(TMP_DIR, "update-media.sql");
     writeFileSync(sqlFile, sqlStatements.join("\n") + "\n", "utf8");
@@ -201,7 +246,7 @@ async function main() {
   }
 
   console.log(
-    `Done! Optimized ${doneGallery} gallery photo(s) (${failedGallery} failed) and ${slotRows.length} site slot(s).`
+    `Done! Optimized ${doneGallery} gallery photo(s) (${failedGallery} failed), ${slotRows.length} site slot(s), and ${doneLocations} location photo(s) (${failedLocations} failed).`
   );
 }
 
