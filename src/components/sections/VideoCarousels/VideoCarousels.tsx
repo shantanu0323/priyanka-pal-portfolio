@@ -34,6 +34,8 @@ import {
   deleteSection,
   fetchContent,
   getFileWarning,
+  isImageFile,
+  isVideoFile,
   reorderContent,
   replaceMedia,
   updateMedia,
@@ -178,7 +180,7 @@ function MediaCard({
               ref={videoRef}
               src={item.mediaUrl}
               poster={item.posterUrl || undefined}
-              preload="metadata"
+              preload={item.posterUrl ? "none" : "metadata"}
               playsInline
               loop
               muted={muted}
@@ -515,9 +517,7 @@ export default function VideoCarousels() {
   };
 
   const handleUploadFiles = async (sectionId: string, fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter(
-      (f) => f.type.startsWith("video/") || f.type.startsWith("image/")
-    );
+    const files = Array.from(fileList).filter((f) => isVideoFile(f) || isImageFile(f));
     if (files.length === 0) return;
 
     const warnings = files.map(getFileWarning).filter(Boolean);

@@ -162,6 +162,10 @@ export function isImageFile(file: File): boolean {
   );
 }
 
+export function isVideoFile(file: File): boolean {
+  return file.type.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(file.name);
+}
+
 function isHeicFile(file: File): boolean {
   return /image\/hei[cf]/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 }
@@ -352,11 +356,115 @@ export async function rotateImageFromUrl(
 }
 
 /**
+ * Transcodes / compresses a video in the browser via WebCodecs (Mediabunny, $0) to a
+ * web-ready H.264 + AAC MP4 with Fast Start (moov atom at the start) and max 1080p resolution.
+ * Falls back cleanly to the original file if WebCodecs is unavailable or the codec cannot be decoded.
+ */
+export async function optimizeVideoFile(file: File): Promise<File> {
+  if (
+    typeof window === "undefined" ||
+    !isVideoFile(file) ||
+    typeof VideoEncoder === "undefined" ||
+    typeof VideoDecoder === "undefined"
+  ) {
+    return file;
+  }
+
+  let input: { dispose: () => void } | null = null;
+  try {
+    const {
+      ALL_FORMATS,
+      BlobSource,
+      BufferTarget,
+      Conversion,
+      Input,
+      Mp4OutputFormat,
+      Output,
+      QUALITY_MEDIUM,
+    } = await import("mediabunny");
+
+    const mbInput = new Input({
+      source: new BlobSource(file),
+      formats: ALL_FORMATS,
+    });
+    input = mbInput;
+
+    const videoTrack = await mbInput.getPrimaryVideoTrack();
+    if (!videoTrack) return file;
+
+    const [displayW, displayH, codec] = await Promise.all([
+      videoTrack.getDisplayWidth(),
+      videoTrack.getDisplayHeight(),
+      videoTrack.getCodec(),
+    ]);
+
+    const isLandscape = displayW >= displayH;
+    const maxW = isLandscape ? 1920 : 1080;
+    const maxH = isLandscape ? 1080 : 1920;
+    const scale = Math.min(1, maxW / (displayW || maxW), maxH / (displayH || maxH));
+    const needsResize = scale < 0.99;
+
+    const targetW = needsResize ? Math.max(2, Math.round((displayW * scale) / 2) * 2) : undefined;
+    const targetH = needsResize ? Math.max(2, Math.round((displayH * scale) / 2) * 2) : undefined;
+
+    const isMp4 = file.type === "video/mp4" || /\.mp4$/i.test(file.name);
+    const isAvc = codec === "avc";
+    const forceTranscode = needsResize || !isAvc || file.size > 12 * 1024 * 1024;
+
+    const target = new BufferTarget();
+    const output = new Output({
+      format: new Mp4OutputFormat({ fastStart: "in-memory" }),
+      target,
+    });
+
+    const conversion = await Conversion.init({
+      input: mbInput,
+      output,
+      tracks: "primary",
+      showWarnings: false,
+      video: {
+        codec: "avc",
+        quality: QUALITY_MEDIUM,
+        ...(targetW && targetH ? { width: targetW, height: targetH, fit: "contain" as const } : {}),
+        forceTranscode,
+      },
+      audio: {
+        codec: "aac",
+        quality: QUALITY_MEDIUM,
+      },
+    });
+
+    if (!conversion.isValid) {
+      return file;
+    }
+
+    await conversion.execute();
+
+    const buffer = target.buffer;
+    if (!buffer || buffer.byteLength === 0) {
+      return file;
+    }
+
+    // Keep the original if it was already a compact H.264 MP4 and re-encoding made it larger
+    if (isMp4 && isAvc && !needsResize && buffer.byteLength >= file.size) {
+      return file;
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "video";
+    return new File([buffer], `${baseName}.mp4`, { type: "video/mp4" });
+  } catch {
+    return file;
+  } finally {
+    input?.dispose();
+  }
+}
+
+/**
  * Captures a lightweight WebP poster frame from a local video File directly in the browser ($0).
  * Falls back cleanly to null if the browser cannot decode the codec (e.g. HEVC on some desktops).
  */
 export async function captureVideoPoster(file: File): Promise<File | null> {
-  if (!file.type.startsWith("video/") || typeof document === "undefined") return null;
+  if (!isVideoFile(file) || typeof document === "undefined") return null;
 
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -498,6 +606,21 @@ export async function deleteSection(id: string): Promise<void> {
   await parseJson(res);
 }
 
+async function prepareCarouselMedia(file: File): Promise<{ file: File; poster: File | null }> {
+  if (isImageFile(file)) {
+    const optimized = await optimizeImageFile(file, 2400, 0.92);
+    return { file: optimized, poster: null };
+  }
+  if (isVideoFile(file)) {
+    const optimized = await optimizeVideoFile(file);
+    const poster =
+      (await captureVideoPoster(optimized)) ??
+      (optimized !== file ? await captureVideoPoster(file) : null);
+    return { file: optimized, poster };
+  }
+  return { file, poster: null };
+}
+
 export async function uploadMedia(input: {
   sectionId: string;
   file: File;
@@ -505,10 +628,10 @@ export async function uploadMedia(input: {
   caption?: string;
   locationTag?: string;
 }): Promise<MediaItem> {
-  const poster = await captureVideoPoster(input.file);
+  const { file, poster } = await prepareCarouselMedia(input.file);
   const form = new FormData();
   form.set("sectionId", input.sectionId);
-  form.set("file", input.file);
+  form.set("file", file);
   if (poster) form.set("poster", poster);
   if (input.title) form.set("title", input.title);
   if (input.caption) form.set("caption", input.caption);
@@ -523,8 +646,8 @@ export async function uploadMedia(input: {
   return data.item;
 }
 
-export async function replaceMedia(id: string, file: File): Promise<MediaItem> {
-  const poster = await captureVideoPoster(file);
+export async function replaceMedia(id: string, inputFile: File): Promise<MediaItem> {
+  const { file, poster } = await prepareCarouselMedia(inputFile);
   const form = new FormData();
   form.set("file", file);
   if (poster) form.set("poster", poster);
