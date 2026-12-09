@@ -4,9 +4,9 @@
   position: fixed;
   z-index: 880;
   pointer-events: none;
-  border: 2px solid @pear;
+  border: 2px solid var(--c-accent, @pear);
   box-shadow:
-    0 0 0 4px fade(@pear, 20%),
+    0 0 0 4px var(--c-accent-soft, fade(@pear, 20%)),
     0 0 0 9999px fade(#000, 38%);
   transition:
     top 0.35s @ease-out,
@@ -22,15 +22,14 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 940;
-  width: min(440px, calc(100vw - 24px));
-  padding: @space-5;
+  width: min(410px, calc(100vw - 24px));
+  padding: 18px 20px;
   border-radius: @radius-lg;
-  background: fade(@navy-ink, 96%);
-  border: 1px solid fade(@pear, 38%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 24px 60px -14px fade(#000, 80%);
-  color: @ghost;
+  background: var(--c-cream, @navy-ink);
+  border: 1px solid var(--c-accent-border, fade(@pear, 38%));
+  box-shadow: 0 24px 60px -14px fade(#000, 55%);
+  color: var(--c-ink, @ghost);
+  font-family: @font-body;
   transition:
     top 0.3s @ease-out,
     bottom 0.3s @ease-out;
@@ -46,24 +45,25 @@
   align-items: center;
   justify-content: space-between;
   gap: @space-2;
-  margin-bottom: @space-2;
+  margin-bottom: 6px;
 }
 
 .kicker {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: @font-mono;
-  font-size: 11px;
+  font-family: @font-body;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: @pear;
+  color: var(--c-accent, @pear);
 }
 
 .closeBtn {
   border: 0;
   background: transparent;
-  color: @text-muted;
+  color: var(--c-ink-muted, @text-muted);
   cursor: pointer;
   padding: 4px;
   border-radius: @radius-pill;
@@ -73,43 +73,47 @@
   .focus-ring();
 
   &:hover {
-    color: @ghost;
-    background: fade(@ghost, 8%);
+    color: var(--c-ink, @ghost);
+    background: var(--c-border, fade(@ghost, 10%));
   }
 }
 
 .title {
-  margin: 0 0 @space-2;
+  margin: 0 0 8px;
   font-family: @font-display;
-  font-size: 22px;
+  font-size: 25px;
   font-weight: 400;
-  line-height: 1.2;
-  color: @ghost;
+  line-height: 1.18;
+  color: var(--c-ink, @ghost);
 }
 
 .desc {
-  margin: 0 0 @space-2;
-  font-size: 14px;
+  margin: 0 0 12px;
+  font-family: @font-body;
+  font-size: 15px;
+  font-weight: 400;
   line-height: 1.5;
-  color: fade(@ghost, 88%);
+  color: var(--c-ink, @ghost);
 }
 
 .tip {
-  margin: 0 0 @space-4;
-  padding: 8px 12px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
   border-radius: @radius-sm;
-  background: fade(@pear, 12%);
-  border-left: 2px solid @pear;
-  font-size: 12.5px;
+  background: var(--c-accent-soft, fade(@pear, 12%));
+  border-left: 3px solid var(--c-accent, @pear);
+  font-family: @font-body;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 1.45;
-  color: fade(@ghost, 82%);
+  color: var(--c-ink, @ghost);
 }
 
 .dots {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: @space-4;
+  margin-bottom: 14px;
 }
 
 .dot {
@@ -118,23 +122,23 @@
   padding: 0;
   border: 0;
   border-radius: @radius-pill;
-  background: fade(@ghost, 24%);
+  background: var(--c-border-strong, fade(@ghost, 24%));
   cursor: pointer;
   transition:
     width 0.2s @ease-out,
     background 0.2s @ease-out;
 
   &:hover {
-    background: fade(@ghost, 48%);
+    background: var(--c-ink-subtle, fade(@ghost, 48%));
   }
 }
 
 .dotActive {
-  width: 22px;
-  background: @pear;
+  width: 24px;
+  background: var(--c-accent, @pear);
 
   &:hover {
-    background: @pear;
+    background: var(--c-accent, @pear);
   }
 }
 
@@ -159,50 +163,52 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 13px;
+  padding: 8px 14px;
   border-radius: @radius-pill;
-  font-family: @font-mono;
-  font-size: 12px;
+  font-family: @font-body;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   border: 0;
   transition:
     background 0.2s @ease-out,
     color 0.2s @ease-out,
+    border-color 0.2s @ease-out,
     opacity 0.2s @ease-out;
   .focus-ring();
 }
 
 .tryBtn {
-  background: transparent;
-  color: @pear;
-  border: 1px solid fade(@pear, 38%);
+  background: var(--c-accent-soft, fade(@pear, 10%));
+  color: var(--c-accent-deep, @pear-dim);
+  border: 1px solid var(--c-accent-border, fade(@pear, 45%));
 
   &:hover {
-    background: fade(@pear, 14%);
+    background: var(--c-accent, @pear);
+    color: var(--c-on-accent, @text-on-pear);
+    border-color: var(--c-accent, @pear);
   }
 }
 
 .ghostBtn {
-  background: fade(@ghost, 8%);
-  color: @text-muted;
+  background: var(--c-border, fade(@ghost, 10%));
+  color: var(--c-ink, @ghost);
 
   &:hover:not(:disabled) {
-    color: @ghost;
-    background: fade(@ghost, 14%);
+    background: var(--c-border-strong, fade(@ghost, 18%));
   }
 
   &:disabled {
-    opacity: 0.35;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 }
 
 .primaryBtn {
-  background: @pear;
-  color: @text-on-pear;
-  font-weight: 600;
+  background: var(--c-accent, @pear);
+  color: var(--c-on-accent, @text-on-pear);
 
   &:hover {
-    opacity: 0.92;
+    background: var(--c-accent-deep, @pear-dim);
   }
 }
