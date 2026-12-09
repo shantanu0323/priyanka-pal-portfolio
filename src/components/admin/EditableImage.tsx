@@ -1,5 +1,6 @@
 import { Loader2, Pencil, RefreshCw } from "lucide-react";
 import { useRef, useState, type CSSProperties } from "react";
+import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
 import { isImageFile, replaceSiteImage, resetSiteImage, updateSiteImage } from "src/lib/cms";
 import { cx } from "src/lib/cx";
 import { useAdmin } from "./AdminContext";
@@ -17,6 +18,8 @@ type Props = {
   loading?: "lazy" | "eager";
   compact?: boolean;
   controlsPosition?: "top-right" | "top-left" | "bottom-right" | "center";
+  loaderTone?: "light" | "dark";
+  loaderBehindOverlay?: boolean;
 };
 
 export default function EditableImage({
@@ -29,12 +32,15 @@ export default function EditableImage({
   loading,
   compact = false,
   controlsPosition = "top-right",
+  loaderTone = "light",
+  loaderBehindOverlay = false,
 }: Props) {
   const { isAdmin, mode, trackSave } = useAdmin();
   const { resolveSlot, refreshImages } = useSiteImages();
   const editMode = isAdmin && mode === "edit";
 
   const resolved = resolveSlot(slot, defaultSrc, defaultAlt);
+  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(resolved.src);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
@@ -90,13 +96,17 @@ export default function EditableImage({
   return (
     <>
       <img
+        ref={imgRef}
         src={resolved.src}
         alt={resolved.alt}
-        className={className}
+        className={cx(className, imgClassName)}
         loading={loading}
         decoding="async"
+        onLoad={onLoad}
+        onError={onError}
         style={imgStyle}
       />
+      <PhotoLoaderVeil loaded={loaded} tone={loaderTone} behindOverlay={loaderBehindOverlay} />
 
       {editMode && (
         <>

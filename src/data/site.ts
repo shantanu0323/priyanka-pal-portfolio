@@ -37,7 +37,13 @@ export type Package = {
 const email = "collab@priyankainberlin.com";
 const instagram = "https://www.instagram.com/priyankainberlin";
 
-export const mailto = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
+export const mailto = (subject: string, body?: string) => {
+  const params = [`subject=${encodeURIComponent(subject)}`];
+  if (body) {
+    params.push(`body=${encodeURIComponent(body.replace(/\r?\n/g, "\r\n"))}`);
+  }
+  return `mailto:${email}?${params.join("&")}`;
+};
 
 export const igUrl = (kind: Reel["kind"], code: string) =>
   `https://www.instagram.com/${kind}/${code}/`;

@@ -1,0 +1,88 @@
+@import "../../../styles/mixins.less";
+
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.5s @ease-out,
+    visibility 0s linear 0.55s;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -15%;
+    background: radial-gradient(
+      ellipse 72% 62% at 50% 42%,
+      color-mix(in srgb, var(--c-accent) 22%, transparent) 0%,
+      color-mix(in srgb, var(--c-accent) 7%, transparent) 48%,
+      transparent 76%
+    );
+    animation: ambientPulse 2s ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+}
+
+.veilBehind {
+  z-index: -2;
+}
+
+.dark {
+  background: color-mix(in srgb, var(--c-ink-deep) 86%, #000);
+}
+
+.light {
+  background: var(--c-linen);
+}
+
+.veilLoaded {
+  opacity: 0;
+  visibility: hidden;
+
+  &::after {
+    animation: none;
+  }
+}
+
+.imgBlur {
+  filter: blur(5px) sepia(0.55) contrast(1.14) brightness(0.84) saturate(0.45) !important;
+}
+
+.imgTransition {
+  transition: filter 0.85s @ease-out;
+}
+
+@keyframes ambientPulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veil {
+    transition:
+      opacity 0.25s ease,
+      visibility 0s linear 0.25s;
+
+    &::after {
+      animation: none;
+      opacity: 0.45;
+      transform: none;
+    }
+  }
+
+  .imgBlur {
+    filter: none !important;
+  }
+}

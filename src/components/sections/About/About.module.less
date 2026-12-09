@@ -53,12 +53,20 @@
   border-radius: @radius-sm;
   box-shadow: @shadow-lg;
   transform: rotate(6deg);
+}
+
+.polaroidPhoto {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
 
   img {
-    aspect-ratio: 1;
+    display: block;
     width: 100%;
+    height: 100%;
     object-fit: cover;
-    border-radius: 4px;
   }
 }
 

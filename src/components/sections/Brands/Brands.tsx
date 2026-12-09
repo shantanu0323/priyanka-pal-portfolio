@@ -37,6 +37,8 @@ export default function Brands() {
                     aspectRatio="4 / 5"
                     loading="lazy"
                     controlsPosition="top-left"
+                    loaderTone="dark"
+                    loaderBehindOverlay
                   />
                   <div className={styles.overlay}>
                     <span className={styles.arrow} aria-hidden>

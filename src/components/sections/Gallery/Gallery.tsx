@@ -24,6 +24,7 @@ import ImageEditorModal, {
 import { useSiteImages, type ResolvedGalleryItem } from "src/components/admin/SiteImagesContext";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
+import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
 import { site } from "src/data/site";
 import {
   deleteGalleryItem,
@@ -80,24 +81,33 @@ function GalleryTileImage({
   scale: number;
   eager: boolean;
 }) {
+  const { imgRef, loaded, onLoad, onError, imgClassName } = useImageLoaded(src);
+
   return (
-    <img
-      src={src}
-      alt={alt}
-      loading={eager ? "eager" : "lazy"}
-      fetchPriority={eager ? "high" : "auto"}
-      decoding="async"
-      draggable={false}
-      style={{
-        objectPosition: `${focalX}% ${focalY}%`,
-        ...(scale !== 1
-          ? {
-              transform: `scale(${scale})`,
-              transformOrigin: `${focalX}% ${focalY}%`,
-            }
-          : {}),
-      }}
-    />
+    <>
+      <img
+        ref={imgRef}
+        src={src}
+        alt={alt}
+        className={imgClassName}
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={eager ? "high" : "auto"}
+        decoding="async"
+        draggable={false}
+        onLoad={onLoad}
+        onError={onError}
+        style={{
+          objectPosition: `${focalX}% ${focalY}%`,
+          ...(scale !== 1
+            ? {
+                transform: `scale(${scale})`,
+                transformOrigin: `${focalX}% ${focalY}%`,
+              }
+            : {}),
+        }}
+      />
+      <PhotoLoaderVeil loaded={loaded} tone="dark" />
+    </>
   );
 }
 

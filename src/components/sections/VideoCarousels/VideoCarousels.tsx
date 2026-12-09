@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
+import { PhotoLoaderVeil, useImageLoaded } from "src/components/ui/PhotoLoader/PhotoLoader";
 import {
   createSection,
   deleteMedia,
@@ -87,6 +88,13 @@ function MediaCard({
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [captionDraft, setCaptionDraft] = useState(item.caption);
   const [dropActive, setDropActive] = useState(false);
+  const {
+    imgRef,
+    loaded: imgLoaded,
+    onLoad: onImgLoad,
+    onError: onImgError,
+    imgClassName,
+  } = useImageLoaded(item.type === "photo" ? item.mediaUrl : "");
 
   const isBusy = busyId === item.id;
 
@@ -200,12 +208,19 @@ function MediaCard({
             </div>
           </>
         ) : (
-          <img
-            src={item.mediaUrl}
-            alt={item.title || item.caption || "Travel frame"}
-            loading="lazy"
-            className={styles.media}
-          />
+          <>
+            <img
+              ref={imgRef}
+              src={item.mediaUrl}
+              alt={item.title || item.caption || "Travel frame"}
+              loading="lazy"
+              decoding="async"
+              onLoad={onImgLoad}
+              onError={onImgError}
+              className={cx(styles.media, imgClassName)}
+            />
+            <PhotoLoaderVeil loaded={imgLoaded} tone="dark" />
+          </>
         )}
 
         {hasMeta && (

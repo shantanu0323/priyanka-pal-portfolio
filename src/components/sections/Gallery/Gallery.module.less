@@ -189,7 +189,7 @@
     filter: contrast(1.03) saturate(1.04);
     transition:
       transform 0.65s @ease-out,
-      filter 0.35s @ease-out;
+      filter 0.85s @ease-out;
   }
 
   &:hover,
@@ -327,15 +327,6 @@
 
 .wide .photo {
   width: clamp(266px, 40vh, 426px);
-}
-
-@keyframes galleryShimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

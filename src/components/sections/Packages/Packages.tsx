@@ -23,7 +23,117 @@ import { resetSiteSetting, saveSiteSetting, type PackageItem } from "src/lib/cms
 import { cx } from "src/lib/cx";
 import styles from "./Packages.module.less";
 
-const { packages: staticPackages, contact } = site;
+const { packages: staticPackages } = site;
+
+function buildPackageMailto(pkg: PackageItem): string {
+  const nameLower = pkg.name.toLowerCase();
+  const priceSummary = [pkg.priceNote, pkg.price].filter(Boolean).join(" ").trim();
+  const priceParen = priceSummary ? ` (${priceSummary})` : "";
+
+  if (nameLower.includes("story") && !nameLower.includes("all")) {
+    return mailto(
+      `Booking Enquiry: ${pkg.name} Package`,
+      [
+        "Hi Priyanka,",
+        "",
+        `I'd love to book your ${pkg.name} package${priceParen}.`,
+        "",
+        "Here are a few details about our collaboration:",
+        "- Brand / Business name:",
+        "- Location / Product:",
+        "- Preferred shoot or posting dates:",
+        "- Key message or link to feature:",
+        "",
+        "Looking forward to hearing from you!",
+        "",
+        "Best,",
+      ].join("\n")
+    );
+  }
+
+  if (nameLower.includes("reel")) {
+    return mailto(
+      `Booking Enquiry: ${pkg.name} Package`,
+      [
+        "Hi Priyanka,",
+        "",
+        `I'd love to book your ${pkg.name} package${priceParen}.`,
+        "",
+        "Here are a few details about what we have in mind:",
+        "- Brand / Business name:",
+        "- Location / Product:",
+        "- Preferred shoot or publish dates:",
+        "- Campaign goal / vibe:",
+        "",
+        "Looking forward to creating together!",
+        "",
+        "Best,",
+      ].join("\n")
+    );
+  }
+
+  if (nameLower.includes("all-inclusive") || nameLower.includes("all inclusive")) {
+    return mailto(
+      `Booking Enquiry: ${pkg.name} Package`,
+      [
+        "Hi Priyanka,",
+        "",
+        `I'd love to book your ${pkg.name} package${priceParen}.`,
+        "",
+        "Here are a few details about our campaign:",
+        "- Brand / Business name:",
+        "- Location / Product:",
+        "- Preferred shoot & posting timeline:",
+        "- Key highlights or creative direction:",
+        "",
+        "Looking forward to working together!",
+        "",
+        "Best,",
+      ].join("\n")
+    );
+  }
+
+  if (nameLower.includes("custom") || nameLower.includes("hotel") || nameLower.includes("ugc")) {
+    return mailto(
+      `Custom Collaboration Enquiry: ${pkg.name}`,
+      [
+        "Hi Priyanka,",
+        "",
+        `I'd love to discuss a custom collaboration (${pkg.name}).`,
+        "",
+        "Here are a few details about what we're planning:",
+        "- Brand / Property / Destination:",
+        "- Type of collaboration (Hotel stay / UGC / Destination campaign / Bundle):",
+        "- Ideal dates & location:",
+        "- Deliverables & usage rights needed:",
+        "",
+        "Let me know your availability — looking forward to connecting!",
+        "",
+        "Best,",
+      ].join("\n")
+    );
+  }
+
+  return mailto(
+    `Booking Enquiry: ${pkg.name}`,
+    [
+      "Hi Priyanka,",
+      "",
+      `I'd love to enquire about your ${pkg.name} package${priceParen}.`,
+      ...(pkg.features.length > 0 ? ["", `Included: ${pkg.features.join(" · ")}`] : []),
+      "",
+      "Here are a few details about our collaboration:",
+      "- Brand / Business name:",
+      "- Location / Product:",
+      "- Preferred dates:",
+      "- Campaign goals / notes:",
+      "",
+      "Looking forward to hearing from you!",
+      "",
+      "Best,",
+    ].join("\n")
+  );
+}
 
 type PackageDraft = {
   name: string;
@@ -384,7 +494,7 @@ export default function Packages() {
                   ))}
                 </ul>
                 <Button
-                  href={mailto(`${contact.emailSubject} – ${p.name}`)}
+                  href={buildPackageMailto(p)}
                   variant={p.highlight ? "primary" : "ghost"}
                   icon={<ArrowUpRight />}
                   className={styles.button}

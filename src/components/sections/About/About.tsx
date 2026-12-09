@@ -36,16 +36,18 @@ export default function About() {
           </Reveal>
           <Reveal delay={0.3} className={styles.polaroidWrap}>
             <motion.div className={styles.polaroid} style={{ y: ySmall }}>
-              <EditableImage
-                slot="about.polaroid"
-                defaultSrc={about.photoSecondary.src}
-                defaultAlt={about.photoSecondary.alt}
-                label="About · Polaroid Photo"
-                aspectRatio="1 / 1"
-                loading="lazy"
-                compact
-                controlsPosition="top-right"
-              />
+              <div className={styles.polaroidPhoto}>
+                <EditableImage
+                  slot="about.polaroid"
+                  defaultSrc={about.photoSecondary.src}
+                  defaultAlt={about.photoSecondary.alt}
+                  label="About · Polaroid Photo"
+                  aspectRatio="1 / 1"
+                  loading="lazy"
+                  compact
+                  controlsPosition="top-right"
+                />
+              </div>
             </motion.div>
           </Reveal>
         </div>
