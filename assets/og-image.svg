@@ -1,29 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <clipPath id="photo"><rect x="760" y="40" width="400" height="550" rx="28"/></clipPath>
-    <radialGradient id="glow" cx="0.15" cy="0.1" r="0.8">
-      <stop offset="0" stop-color="#0e3558"/>
-      <stop offset="1" stop-color="#051a2e"/>
+    <radialGradient id="glow" cx="0.15" cy="0.1" r="0.85">
+      <stop offset="0" stop-color="#3c1323"/>
+      <stop offset="1" stop-color="#1b060f"/>
     </radialGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#glow)"/>
   <image clip-path="url(#photo)" x="760" y="40" width="400" height="550" preserveAspectRatio="xMidYMid slice" xlink:href="data:image/jpeg;base64,{{PHOTO}}"/>
-  <rect x="760" y="40" width="400" height="550" rx="28" fill="none" stroke="#fefffa" stroke-opacity="0.18" stroke-width="2"/>
+  <rect x="760" y="40" width="400" height="550" rx="28" fill="none" stroke="#f0ddc3" stroke-opacity="0.22" stroke-width="2"/>
 
-  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#fefffa">
-    <g transform="translate(70 70)">
-      <rect width="56" height="56" rx="12" fill="#092742" stroke="#fefffa" stroke-opacity="0.18"/>
-      <path transform="scale(0.875)" fill="#daf94b" fill-rule="evenodd" d="M21 14h13a11 11 0 0 1 0 22h-6v14h-7zm7 7v8h6a4 4 0 0 0 0-8z"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif" fill="#f0ddc3">
+    <g transform="translate(70 68)">
+      <rect width="58" height="58" rx="13" fill="#290a17" stroke="#f0ddc3" stroke-opacity="0.24" stroke-width="1.2"/>
+      <g transform="scale(0.90625)">
+        <g fill="#f0ddc3">
+          <rect x="12" y="12" width="5.4" height="36" rx="0.5"/>
+          <rect x="9.5" y="12" width="10.4" height="1.6" rx="0.4"/>
+          <rect x="9.5" y="46.4" width="10.4" height="1.6" rx="0.4"/>
+          <path d="M17.2 12h9.2c8.4 0 13.2 4.1 13.2 10.6S34.8 33.2 26.4 33.2h-9.2v-2.3h8.4c5.2 0 8-3 8-8.3s-2.8-8.3-8-8.3h-8.4z"/>
+        </g>
+        <rect x="23" y="21" width="8.6" height="33" fill="#290a17"/>
+        <path d="M29 22h11c7.5 0 12 3.8 12 9.8s-4.5 9.8-12 9.8H29" fill="none" stroke="#290a17" stroke-width="5.5"/>
+        <g fill="#ce593b">
+          <rect x="24.6" y="22.5" width="5.2" height="29.5" rx="0.5"/>
+          <rect x="22.2" y="22.5" width="10" height="1.5" rx="0.4"/>
+          <rect x="22.2" y="50.5" width="10" height="1.5" rx="0.4"/>
+          <path d="M29.6 22.5h8.8c7.8 0 12.2 3.8 12.2 9.7s-4.4 9.7-12.2 9.7h-8.8v-2.2h8c4.8 0 7.4-2.7 7.4-7.5s-2.6-7.5-7.4-7.5h-8z"/>
+        </g>
+        <circle cx="51.2" cy="49.5" r="2.8" fill="#f0ddc3"/>
+      </g>
     </g>
-    <text x="146" y="108" font-size="26" font-weight="500" fill-opacity="0.68" letter-spacing="1">@priyankainberlin</text>
+    <text x="148" y="106" font-size="25" font-weight="500" fill-opacity="0.72" letter-spacing="1">@priyankainberlin</text>
 
-    <text x="70" y="270" font-size="92" font-weight="700" letter-spacing="-2">Priyanka Pal</text>
-    <text x="70" y="340" font-size="36" font-weight="500" fill-opacity="0.85">Travel &amp; Lifestyle Content Creator</text>
-    <text x="70" y="388" font-size="36" font-weight="500" fill-opacity="0.85">Berlin · Reels · UGC</text>
+    <text x="70" y="270" font-family="Georgia, Times New Roman, serif" font-size="94" font-weight="400" letter-spacing="-2">Priyanka <tspan font-style="italic" fill="#ce593b">Pal</tspan><tspan fill="#ce593b">.</tspan></text>
+    <text x="70" y="340" font-size="34" font-weight="500" fill-opacity="0.88">Travel &amp; Lifestyle Content Creator</text>
+    <text x="70" y="388" font-size="34" font-weight="500" fill-opacity="0.76">Berlin · Reels · UGC</text>
 
-    <rect x="70" y="440" width="330" height="64" rx="32" fill="#daf94b"/>
-    <text x="235" y="482" font-size="28" font-weight="700" fill="#03111f" text-anchor="middle">195K+ monthly reach</text>
+    <rect x="70" y="440" width="336" height="64" rx="32" fill="#ce593b"/>
+    <text x="238" y="482" font-size="27" font-weight="700" fill="#fffaf3" text-anchor="middle">195K+ monthly reach</text>
 
-    <text x="70" y="568" font-size="24" font-weight="500" fill-opacity="0.45" letter-spacing="1">priyankainberlin.com</text>
+    <text x="70" y="568" font-size="24" font-weight="500" fill-opacity="0.52" letter-spacing="1">priyankainberlin.com</text>
   </g>
 </svg>

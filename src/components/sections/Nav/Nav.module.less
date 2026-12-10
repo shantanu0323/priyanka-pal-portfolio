@@ -37,6 +37,24 @@
     color: var(--c-on-dark);
   }
 
+  .markTile {
+    fill: var(--c-ink);
+    stroke: color-mix(in srgb, var(--c-on-dark) 22%, transparent);
+    stroke-width: 1.5;
+  }
+
+  .markCutout {
+    fill: var(--c-ink);
+  }
+
+  .markCutoutStroke {
+    stroke: var(--c-ink);
+  }
+
+  .markPrimary {
+    fill: var(--c-on-dark);
+  }
+
   .edition {
     color: color-mix(in srgb, var(--c-on-dark) 62%, transparent);
 
@@ -106,18 +124,57 @@
 }
 
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-family: @font-display;
   font-size: 24px;
   font-weight: 400;
   letter-spacing: -0.02em;
   border-radius: @radius-sm;
   .focus-ring();
+}
+
+.wordmark {
+  line-height: 1;
 
   span,
   i {
     font-style: italic;
     color: var(--c-accent);
   }
+}
+
+.mark {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.markTile {
+  fill: var(--c-ink);
+  transition: fill @duration @ease-out;
+}
+
+.markCutout {
+  fill: var(--c-ink);
+  transition: fill @duration @ease-out;
+}
+
+.markCutoutStroke {
+  stroke: var(--c-ink);
+  transition: stroke @duration @ease-out;
+}
+
+.markPrimary {
+  fill: var(--c-paper);
+  transition: fill @duration @ease-out;
+}
+
+.markAccent {
+  fill: var(--c-accent);
+  transition: fill @duration @ease-out;
 }
 
 .edition {

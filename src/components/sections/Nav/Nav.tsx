@@ -94,8 +94,39 @@ export default function Nav() {
       <div className={styles.inner}>
         <div className={styles.brand}>
           <a href="#top" className={styles.logo} onClick={close}>
-            {site.name.first} <span>{site.name.last}</span>
-            <i>.</i>
+            <svg
+              className={styles.mark}
+              viewBox="0 0 64 64"
+              width="30"
+              height="30"
+              aria-hidden="true"
+            >
+              <rect className={styles.markTile} width="64" height="64" rx="14" />
+              <g className={styles.markPrimary}>
+                <rect x="12" y="12" width="5.4" height="36" rx="0.5" />
+                <rect x="9.5" y="12" width="10.4" height="1.6" rx="0.4" />
+                <rect x="9.5" y="46.4" width="10.4" height="1.6" rx="0.4" />
+                <path d="M17.2 12h9.2c8.4 0 13.2 4.1 13.2 10.6S34.8 33.2 26.4 33.2h-9.2v-2.3h8.4c5.2 0 8-3 8-8.3s-2.8-8.3-8-8.3h-8.4z" />
+              </g>
+              <rect className={styles.markCutout} x="23" y="21" width="8.6" height="33" />
+              <path
+                className={styles.markCutoutStroke}
+                d="M29 22h11c7.5 0 12 3.8 12 9.8s-4.5 9.8-12 9.8H29"
+                fill="none"
+                strokeWidth="5.5"
+              />
+              <g className={styles.markAccent}>
+                <rect x="24.6" y="22.5" width="5.2" height="29.5" rx="0.5" />
+                <rect x="22.2" y="22.5" width="10" height="1.5" rx="0.4" />
+                <rect x="22.2" y="50.5" width="10" height="1.5" rx="0.4" />
+                <path d="M29.6 22.5h8.8c7.8 0 12.2 3.8 12.2 9.7s-4.4 9.7-12.2 9.7h-8.8v-2.2h8c4.8 0 7.4-2.7 7.4-7.5s-2.6-7.5-7.4-7.5h-8z" />
+              </g>
+              <circle className={styles.markPrimary} cx="51.2" cy="49.5" r="2.8" />
+            </svg>
+            <span className={styles.wordmark}>
+              {site.name.first} <span>{site.name.last}</span>
+              <i>.</i>
+            </span>
           </a>
           <span className={styles.edition} aria-hidden>
             Berlin
