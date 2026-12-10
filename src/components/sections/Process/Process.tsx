@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import EditableText from "src/components/admin/EditableText";
+import LabelTape from "src/components/ui/LabelTape/LabelTape";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import { site } from "src/data/site";
 import styles from "./Process.module.less";
@@ -70,9 +71,13 @@ export default function Process() {
                     <h3>
                       <EditableText copyKey={`process.step.${i}.title`} fallback={item.title} />
                     </h3>
-                    <span className={styles.timing}>
+                    <LabelTape
+                      tone="accent"
+                      tilt={i % 2 ? "right" : "left"}
+                      className={styles.timing}
+                    >
                       <EditableText copyKey={`process.step.${i}.timing`} fallback={item.timing} />
-                    </span>
+                    </LabelTape>
                   </div>
                   <p>
                     <EditableText

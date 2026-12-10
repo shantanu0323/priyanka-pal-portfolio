@@ -26,6 +26,13 @@
   display: flex;
 }
 
+// Separate from .cell: Reveal writes an inline `filter` on .cell that would override this.
+.shadow {
+  display: flex;
+  width: 100%;
+  .ticket-shadow();
+}
+
 .card {
   width: 100%;
   position: relative;
@@ -33,8 +40,10 @@
   flex-direction: column;
   gap: @space-4;
   padding: @space-6 @space-5;
-  border-radius: @radius-lg;
   .glass(4%);
+  .ticket();
+  --notch-y: 92px;
+  isolation: isolate;
   transition:
     transform @duration @ease-out,
     border-color @duration @ease-out;
@@ -67,6 +76,18 @@
     }
   }
 
+  .route {
+    border-bottom-color: color-mix(in srgb, var(--c-on-dark) 28%, transparent);
+
+    small {
+      color: color-mix(in srgb, var(--c-on-dark) 60%, transparent);
+    }
+  }
+
+  .routeMid {
+    color: var(--c-highlight);
+  }
+
   .features {
     border-top-color: color-mix(in srgb, var(--c-on-dark) 18%, transparent);
     color: color-mix(in srgb, var(--c-on-dark) 84%, transparent);
@@ -89,44 +110,103 @@
       color: var(--c-on-accent);
     }
   }
-
-  .from(@bp-lg; {
-    transform: translateY(-10px);
-
-    &:hover {
-      transform: translateY(-14px);
-    }
-  });
 }
 
-.badge {
-  position: absolute;
-  top: -13px;
-  left: @space-5;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: @radius-pill;
-  background: var(--c-accent);
-  color: var(--c-on-accent);
-  font-family: @font-body;
-  font-size: 12px;
-  font-weight: 600;
+.route {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  height: 60px;
+  padding-bottom: @space-3;
+  border-bottom: 2px dashed var(--c-border-strong);
 
-  svg {
-    width: 12px;
-    height: 12px;
+  small {
+    display: block;
+    font-family: @font-body;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-ink-subtle);
+  }
+
+  b {
+    font-family: @font-display;
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.1;
   }
 }
 
+.routeMid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding-inline: @space-2;
+  color: var(--c-accent);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  em {
+    font-family: @font-body;
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+}
+
+.routeTo {
+  text-align: right;
+}
+
+.popular {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.barcode {
+  display: block;
+  height: 30px;
+  margin-top: @space-1;
+  opacity: 0.75;
+  transition:
+    color @duration @ease-out,
+    opacity @duration @ease-out;
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 2px,
+    transparent 2px 4px,
+    currentColor 4px 5px,
+    transparent 5px 8px,
+    currentColor 8px 11px,
+    transparent 11px 12px
+  );
+}
+
 .name {
-  font-size: 22px;
+  font-family: @font-body;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink-muted);
 }
 
 .price {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 @space-2;
   font-family: @font-display;
   font-size: 36px;
   font-weight: 400;
@@ -135,8 +215,9 @@
 
   small {
     font-family: @font-body;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
+    letter-spacing: 0;
     color: @text-subtle;
   }
 }
@@ -164,9 +245,19 @@
   }
 }
 
-.button {
-  justify-content: center;
+.buttonWrap {
   margin-top: auto;
+
+  &:hover + .barcode,
+  &:focus-within + .barcode {
+    color: var(--c-accent);
+    opacity: 1;
+  }
+}
+
+.button {
+  flex: 1;
+  justify-content: center;
 }
 
 .headRow {

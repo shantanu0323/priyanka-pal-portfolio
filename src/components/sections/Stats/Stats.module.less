@@ -11,12 +11,39 @@
 
 .grid {
   display: grid;
-  gap: @space-4;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
+  gap: @space-3;
+
+  > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .below(@bp-md; {
+    > :not(:first-child) .card {
+      padding: @space-4 @space-3;
+      --notch-y: 50px;
+    }
+
+    > :not(:first-child) .value {
+      font-size: 30px;
+    }
+
+    > :not(:first-child) .label {
+      font-size: 12px;
+    }
+
+    > :not(:first-child) .icon {
+      margin-bottom: @space-2;
+    }
+  });
 
   .from(@bp-md; {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: 1.8fr repeat(3, 1fr);
     gap: @space-5;
+
+    > :first-child {
+      grid-column: auto;
+    }
   });
 }
 
@@ -24,17 +51,34 @@
   display: flex;
 }
 
+.shadow {
+  display: flex;
+  width: 100%;
+  .ticket-shadow();
+}
+
 .card {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: @space-2;
   padding: @space-5;
-  border-radius: @radius-lg;
   .glass(4%);
+  .ticket(10px);
+  --notch-y: 64px;
   transition:
     transform @duration @ease-out,
     border-color @duration @ease-out;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--notch-y) - 1px);
+    left: 16px;
+    right: 16px;
+    border-top: 2px dashed var(--c-border-strong);
+  }
 
   &:hover {
     transform: translateY(-4px);
@@ -43,6 +87,7 @@
 
   .from(@bp-md; {
     padding: @space-6;
+    --notch-y: 74px;
   });
 }
 
@@ -51,13 +96,30 @@
   border-color: var(--c-ink);
   color: var(--c-on-dark);
 
+  &::before {
+    border-top-color: color-mix(in srgb, var(--c-on-dark) 24%, transparent);
+  }
+
   .icon {
     color: var(--c-highlight);
+  }
+
+  .value {
+    font-size: clamp(56px, 8vw, 96px);
   }
 
   .label {
     color: color-mix(in srgb, var(--c-on-dark) 80%, transparent);
   }
+}
+
+.multiple {
+  margin-top: auto;
+  padding-top: @space-4;
+  font-family: @font-display;
+  font-style: italic;
+  font-size: 17px;
+  color: var(--c-highlight);
 }
 
 .icon {

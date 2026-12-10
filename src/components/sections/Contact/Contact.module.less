@@ -1,7 +1,6 @@
 @import "../../../styles/mixins.less";
 
 .contact {
-  .container();
   .section();
 }
 
@@ -12,7 +11,6 @@
   align-items: center;
   gap: @space-5;
   padding: @space-9 @space-5 @space-8;
-  border-radius: @radius-xl;
   background:
     radial-gradient(
       680px 320px at 50% 0%,
@@ -25,9 +23,9 @@
       transparent 75%
     ),
     var(--c-ink);
-  border: 1px solid var(--c-border);
   color: var(--c-on-dark);
   text-align: center;
+  .torn-edges();
   overflow: hidden;
 
   .from(@bp-md; {
@@ -159,14 +157,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 13px;
-  border-radius: @radius-pill;
-  border: 1px solid color-mix(in srgb, var(--c-on-dark) 22%, transparent);
-  background: color-mix(in srgb, var(--c-on-dark) 6%, transparent);
+  padding: 4px 0 3px;
+  border: 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--c-on-dark) 40%, transparent);
+  background: none;
   color: color-mix(in srgb, var(--c-on-dark) 84%, transparent);
   font-family: @font-body;
   font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -191,9 +191,8 @@
   }
 
   &:hover {
-    background: var(--c-cream);
-    border-color: var(--c-cream);
-    color: var(--c-ink);
+    color: var(--c-highlight);
+    border-bottom-color: var(--c-highlight);
   }
 }
 
@@ -201,21 +200,19 @@
   opacity: 1 !important;
   transform: translateX(0) !important;
   pointer-events: auto !important;
-  background: var(--c-accent);
-  border-color: var(--c-accent);
-  color: var(--c-on-accent);
+  color: var(--c-highlight);
+  border-bottom-style: solid;
+  border-bottom-color: var(--c-highlight);
 }
 
 .socialLink {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 9px 18px;
-  border-radius: @radius-pill;
-  border: 1px solid color-mix(in srgb, var(--c-on-dark) 18%, transparent);
-  background: color-mix(in srgb, var(--c-on-dark) 5%, transparent);
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-on-dark) 35%, transparent);
   color: var(--c-on-dark);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   transition:
@@ -232,12 +229,10 @@
   }
 
   &:hover {
-    background: var(--c-cream);
-    border-color: var(--c-cream);
-    color: var(--c-ink);
+    border-bottom-color: var(--c-highlight);
 
-    .socialHandle {
-      color: color-mix(in srgb, var(--c-ink) 62%, transparent);
+    .socialLabel {
+      color: var(--c-highlight);
     }
 
     .socialArrow {
@@ -247,7 +242,11 @@
 }
 
 .socialLabel {
-  font-weight: 600;
+  font-family: @font-display;
+  font-style: italic;
+  font-size: 19px;
+  font-weight: 400;
+  transition: color 0.25s @ease-out;
 }
 
 .socialHandle {
@@ -266,11 +265,16 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: @space-2 @space-3;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--c-on-dark) 50%, transparent);
+  color: color-mix(in srgb, var(--c-on-dark) 72%, transparent);
+
+  strong {
+    font-weight: 600;
+    color: var(--c-highlight);
+  }
 }
 
 .status {

@@ -20,6 +20,7 @@ import EditableText from "src/components/admin/EditableText";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
 import Instagram from "src/components/ui/InstagramIcon/InstagramIcon";
+import LabelTape from "src/components/ui/LabelTape/LabelTape";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { photos, site } from "src/data/site";
@@ -223,7 +224,6 @@ export default function Reels() {
       <div className={styles.head}>
         <SectionHeading
           eyebrow={staticReels.eyebrow}
-          index="03"
           title={staticReels.title}
           description={staticReels.description}
           copyPrefix="reels"
@@ -496,7 +496,7 @@ export default function Reels() {
                             <span>{i + 1}</span>
                           </span>
                         )}
-                        {r.brand && <span className={styles.brandPill}>{r.brand}</span>}
+                        {r.brand && <LabelTape font="sans">{r.brand}</LabelTape>}
                       </div>
                       <span className={styles.arrow} aria-hidden>
                         <ArrowUpRight size={15} />
@@ -505,7 +505,6 @@ export default function Reels() {
                     {r.kind === "reel" && (
                       <span className={styles.reelBadge} aria-hidden>
                         <Play size={11} fill="currentColor" />
-                        <span>Reel</span>
                       </span>
                     )}
                   </div>

@@ -13,10 +13,10 @@
 
 .section() {
   position: relative;
-  padding-block: @space-9;
+  padding-block: @space-8;
 
   @media (min-width: @bp-md) {
-    padding-block: @space-10;
+    padding-block: @space-9;
   }
 }
 
@@ -56,4 +56,64 @@
 .pear-text() {
   color: var(--c-accent);
   font-style: italic;
+}
+
+// Boarding-pass notches on both sides at --notch-y (defaults to the middle).
+.ticket(@r: 12px) {
+  border-radius: 0;
+  @mask: ~"radial-gradient(circle @{r} at 0 var(--notch-y, 50%), transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle @{r} at 100% var(--notch-y, 50%), transparent 98%, #000) right / 51% 100% no-repeat";
+  -webkit-mask: @mask;
+  mask: @mask;
+}
+
+// Irregular torn-paper edge along the top and bottom.
+.torn-edges() {
+  border-radius: 0;
+  clip-path: polygon(
+    0 14px,
+    4% 2px,
+    11% 10px,
+    19% 0,
+    27% 8px,
+    34% 3px,
+    42% 12px,
+    51% 1px,
+    58% 9px,
+    66% 2px,
+    74% 11px,
+    82% 0,
+    90% 8px,
+    96% 3px,
+    100% 12px,
+    100% calc(100% - 10px),
+    95% calc(100% - 1px),
+    88% calc(100% - 11px),
+    80% calc(100% - 2px),
+    71% calc(100% - 12px),
+    63% calc(100% - 3px),
+    55% calc(100% - 10px),
+    46% 100%,
+    38% calc(100% - 9px),
+    30% calc(100% - 1px),
+    22% calc(100% - 12px),
+    14% calc(100% - 3px),
+    7% calc(100% - 10px),
+    0 calc(100% - 2px)
+  );
+}
+
+// Floating metal sheet: tight contact edge plus a lifted, slightly offset drop.
+.floating-sheet-shadow() {
+  box-shadow:
+    0 1px 1px color-mix(in srgb, var(--c-ink-deep) 30%, transparent),
+    0 18px 14px -14px color-mix(in srgb, var(--c-ink-deep) 45%, transparent),
+    0 40px 40px -30px color-mix(in srgb, var(--c-ink-deep) 35%, transparent);
+}
+
+// Tight ticket shadow; drop-shadows so it follows the notches. Don't put this on a
+// Reveal element: Reveal writes an inline `filter` that would override it.
+.ticket-shadow() {
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--c-ink-deep) 38%, transparent))
+    drop-shadow(0 2px 2px color-mix(in srgb, var(--c-ink-deep) 24%, transparent))
+    drop-shadow(0 4px 4px color-mix(in srgb, var(--c-ink-deep) 16%, transparent));
 }

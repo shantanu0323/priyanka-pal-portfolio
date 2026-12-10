@@ -103,7 +103,7 @@ export default function Nav() {
         </div>
 
         <nav aria-label="Main" className={styles.links}>
-          {links.map((l, i) => {
+          {links.map((l) => {
             const isActive = active === l.href;
             return (
               <a
@@ -112,9 +112,6 @@ export default function Nav() {
                 className={cx(styles.link, isActive && styles.active)}
                 aria-current={isActive ? "true" : undefined}
               >
-                <span className={styles.index} aria-hidden>
-                  0{i + 1}
-                </span>
                 <span>{l.label}</span>
                 {isActive && (
                   <motion.span
@@ -168,7 +165,6 @@ export default function Nav() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.05 + i * 0.05, duration: 0.4, ease }}
               >
-                <span>0{i + 1}</span>
                 {l.label}
               </motion.a>
             ))}

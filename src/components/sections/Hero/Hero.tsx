@@ -4,9 +4,11 @@ import { useRef } from "react";
 import EditableImage from "src/components/admin/EditableImage";
 import EditableText from "src/components/admin/EditableText";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
+import BrushStroke from "src/components/ui/BrushStroke/BrushStroke";
 import Button from "src/components/ui/Button/Button";
+import HoloSheet from "src/components/ui/HoloSheet/HoloSheet";
+import LabelTape from "src/components/ui/LabelTape/LabelTape";
 import { useRevealGroup } from "src/components/ui/PhotoLoader/PhotoLoader";
-import Tag from "src/components/ui/Tag/Tag";
 import TiltCard from "src/components/ui/TiltCard/TiltCard";
 import { site } from "src/data/site";
 import { ease, fadeUp, lineReveal, stagger } from "src/lib/motion";
@@ -30,7 +32,7 @@ export default function Hero() {
     return `${item.value.toFixed(dec)}${item.suffix ?? ""}`;
   };
   const badgePrimaryValue = formatStat(0, hero.badge.value);
-  const badgeSecondaryValue = formatStat(2, hero.badgeSecondary.value);
+  const followersValue = formatStat(3, "");
 
   return (
     <section id="top" ref={ref} className={styles.hero}>
@@ -41,10 +43,9 @@ export default function Hero() {
         animate="visible"
       >
         <motion.div variants={fadeUp}>
-          <Tag tone="pear">
-            <span className={styles.pulse} aria-hidden />
+          <LabelTape tone="accent">
             <EditableText copyKey="hero.eyebrow" fallback={hero.eyebrow} />
-          </Tag>
+          </LabelTape>
         </motion.div>
 
         <h1 className={styles.title}>
@@ -55,10 +56,12 @@ export default function Hero() {
           </span>
           <span className={styles.mask}>
             <motion.span className={styles.line} variants={lineReveal}>
-              <em>
-                <EditableText copyKey="name.last" fallback={name.last} />
-              </em>
-              .
+              <BrushStroke delay={1.1}>
+                <em>
+                  <EditableText copyKey="name.last" fallback={name.last} />
+                </em>
+                .
+              </BrushStroke>
             </motion.span>
           </span>
         </h1>
@@ -71,10 +74,10 @@ export default function Hero() {
         </motion.p>
 
         <motion.div className={styles.ctas} variants={fadeUp}>
-          <Button href={hero.primaryCta.href} size="lg" magnetic icon={<ArrowUpRight />}>
+          <Button href={hero.primaryCta.href} magnetic icon={<ArrowUpRight />}>
             <EditableText copyKey="hero.primaryCta" fallback={hero.primaryCta.label} />
           </Button>
-          <Button href={hero.secondaryCta.href} size="lg" variant="ghost" icon={<Play />}>
+          <Button href={hero.secondaryCta.href} variant="ghost" magnetic icon={<Play />}>
             <EditableText copyKey="hero.secondaryCta" fallback={hero.secondaryCta.label} />
           </Button>
         </motion.div>
@@ -88,20 +91,22 @@ export default function Hero() {
           animate={{ opacity: 1, rotate: -8, x: 0 }}
           transition={{ duration: 1.1, delay: 0.5, ease }}
         >
-          <EditableImage
-            slot="hero.back-left"
-            defaultSrc={second.src}
-            defaultAlt={second.alt}
-            label="Hero · Back Left Photo"
-            aspectRatio="3 / 4"
-            className={styles.photo}
-            loading="eager"
-            fetchPriority="auto"
-            compact
-            controlsPosition="top-left"
-            revealGroup={heroReveal}
-            revealOrder={1}
-          />
+          <HoloSheet>
+            <EditableImage
+              slot="hero.back-left"
+              defaultSrc={second.src}
+              defaultAlt={second.alt}
+              label="Hero · Back Left Photo"
+              aspectRatio="3 / 4"
+              className={styles.photo}
+              loading="eager"
+              fetchPriority="auto"
+              compact
+              controlsPosition="top-left"
+              revealGroup={heroReveal}
+              revealOrder={1}
+            />
+          </HoloSheet>
         </motion.div>
         <motion.div
           className={styles.backRight}
@@ -110,20 +115,22 @@ export default function Hero() {
           animate={{ opacity: 1, rotate: 7, x: 0 }}
           transition={{ duration: 1.1, delay: 0.6, ease }}
         >
-          <EditableImage
-            slot="hero.back-right"
-            defaultSrc={third.src}
-            defaultAlt={third.alt}
-            label="Hero · Back Right Photo"
-            aspectRatio="3 / 4"
-            className={styles.photo}
-            loading="eager"
-            fetchPriority="auto"
-            compact
-            controlsPosition="bottom-right"
-            revealGroup={heroReveal}
-            revealOrder={2}
-          />
+          <HoloSheet>
+            <EditableImage
+              slot="hero.back-right"
+              defaultSrc={third.src}
+              defaultAlt={third.alt}
+              label="Hero · Back Right Photo"
+              aspectRatio="3 / 4"
+              className={styles.photo}
+              loading="eager"
+              fetchPriority="auto"
+              compact
+              controlsPosition="bottom-right"
+              revealGroup={heroReveal}
+              revealOrder={2}
+            />
+          </HoloSheet>
         </motion.div>
         <motion.div
           className={styles.front}
@@ -133,19 +140,21 @@ export default function Hero() {
           transition={{ duration: 1.1, delay: 0.3, ease }}
         >
           <TiltCard className={styles.card}>
-            <EditableImage
-              slot="hero.main"
-              defaultSrc={main.src}
-              defaultAlt={main.alt}
-              label="Hero · Front Photo"
-              aspectRatio="4 / 5"
-              className={styles.photo}
-              loading="eager"
-              fetchPriority="high"
-              controlsPosition="top-left"
-              revealGroup={heroReveal}
-              revealOrder={0}
-            />
+            <HoloSheet>
+              <EditableImage
+                slot="hero.main"
+                defaultSrc={main.src}
+                defaultAlt={main.alt}
+                label="Hero · Front Photo"
+                aspectRatio="4 / 5"
+                className={styles.photo}
+                loading="eager"
+                fetchPriority="high"
+                controlsPosition="top-left"
+                revealGroup={heroReveal}
+                revealOrder={0}
+              />
+            </HoloSheet>
           </TiltCard>
         </motion.div>
 
@@ -155,28 +164,29 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1, ease }}
         >
-          <strong>
-            <EditableText copyKey="hero.badge.value" fallback={badgePrimaryValue} />
-          </strong>
-          <span>
-            <EditableText copyKey="hero.badge.label" fallback={hero.badge.label} />
-          </span>
-        </motion.div>
-        <motion.div
-          className={styles.badgeAlt}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 1.15, ease }}
-        >
-          <strong>
-            <EditableText copyKey="hero.badgeSecondary.value" fallback={badgeSecondaryValue} />
-          </strong>
-          <span>
-            <EditableText
-              copyKey="hero.badgeSecondary.label"
-              fallback={hero.badgeSecondary.label}
-            />
-          </span>
+          <div className={styles.badgeTicket}>
+            {followersValue && (
+              <>
+                <span className={styles.badgeFrom}>
+                  <strong>{followersValue}</strong>
+                  <span>
+                    <EditableText
+                      copyKey="hero.badgeFollowers.label"
+                      fallback={hero.badgeFollowers.label}
+                    />
+                  </span>
+                </span>
+              </>
+            )}
+            <span className={styles.badgeTo}>
+              <strong>
+                <EditableText copyKey="hero.badge.value" fallback={badgePrimaryValue} />
+              </strong>
+              <span>
+                <EditableText copyKey="hero.badge.label" fallback={hero.badge.label} />
+              </span>
+            </span>
+          </div>
         </motion.div>
       </div>
 

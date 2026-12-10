@@ -1,6 +1,6 @@
 import Head from "next/head";
 import Backdrop from "src/components/layout/Backdrop/Backdrop";
-import ScrollProgress from "src/components/layout/ScrollProgress/ScrollProgress";
+import FloatingCta from "src/components/layout/FloatingCta/FloatingCta";
 import Seo from "src/components/layout/Seo/Seo";
 import About from "src/components/sections/About/About";
 import Contact from "src/components/sections/Contact/Contact";
@@ -30,7 +30,6 @@ export default function Home() {
         Skip to content
       </a>
       <Backdrop />
-      <ScrollProgress />
       <Nav />
       <main id="main" className={styles.main}>
         <Hero />
@@ -47,6 +46,7 @@ export default function Home() {
         <Contact />
       </main>
       <Footer />
+      <FloatingCta />
     </>
   );
 }

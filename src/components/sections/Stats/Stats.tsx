@@ -41,6 +41,16 @@ function parseDraft(draft: StatDraft): StatItem {
   };
 }
 
+function getReachMultiple(items: StatItem[]): number | null {
+  const reach = items[0];
+  const followers = items[items.length - 1];
+  if (!reach || !followers || followers.value <= 0) return null;
+  const scale = /^m/i.test(reach.suffix ?? "") ? 1e6 : /^k/i.test(reach.suffix ?? "") ? 1e3 : 1;
+  const ratio = (reach.value * scale) / followers.value;
+  if (ratio < 10) return null;
+  return Math.round(ratio / 50) * 50 || Math.round(ratio);
+}
+
 export default function Stats() {
   const { isAdmin, mode, trackSave } = useAdmin();
   const editMode = isAdmin && mode === "edit";
@@ -54,6 +64,7 @@ export default function Stats() {
   const activeDrafts = drafts ?? toDrafts(stats.items);
   const activeNote = noteDraft ?? stats.note;
   const isDirty = drafts !== null || noteDraft !== null;
+  const reachMultiple = getReachMultiple(stats.items);
 
   const updateStatField = (idx: number, patch: Partial<StatDraft>) => {
     setDrafts((prev) => {
@@ -115,7 +126,6 @@ export default function Stats() {
         <div className={styles.headRow}>
           <SectionHeading
             eyebrow={staticStats.eyebrow}
-            index="04"
             title={staticStats.title}
             description={staticStats.description}
             copyPrefix="stats"
@@ -168,68 +178,75 @@ export default function Stats() {
             const draft = activeDrafts[i];
             return (
               <Reveal as="li" key={i} preset="tiltUp" delay={i * 0.1} className={styles.cell}>
-                <div
-                  className={cx(
-                    styles.card,
-                    i === 0 && styles.featured,
-                    editMode && styles.cardEditable
-                  )}
-                >
-                  <Icon className={styles.icon} aria-hidden />
-                  {editMode && draft ? (
-                    <>
-                      <div className={styles.inlineValueRow} data-admin-ui="true">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          className={styles.inlineNumber}
-                          value={draft.valueStr}
-                          aria-label={`Stat ${i + 1} number`}
-                          placeholder="195"
-                          onChange={(e) => updateStatField(i, { valueStr: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleSave();
-                          }}
-                        />
-                        <input
-                          type="text"
-                          className={styles.inlineSuffix}
-                          value={draft.suffix}
-                          aria-label={`Stat ${i + 1} suffix`}
-                          placeholder="K+"
-                          onChange={(e) => updateStatField(i, { suffix: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleSave();
-                          }}
-                        />
-                      </div>
-                      <input
-                        type="text"
-                        className={styles.inlineLabel}
-                        value={draft.label}
-                        aria-label={`Stat ${i + 1} label`}
-                        placeholder="Monthly reach"
-                        data-admin-ui="true"
-                        onChange={(e) => updateStatField(i, { label: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSave();
-                        }}
-                      />
-                    </>
-                  ) : (
-                    statItem && (
+                <div className={styles.shadow}>
+                  <div
+                    className={cx(
+                      styles.card,
+                      i === 0 && styles.featured,
+                      editMode && styles.cardEditable
+                    )}
+                  >
+                    <Icon className={styles.icon} aria-hidden />
+                    {editMode && draft ? (
                       <>
-                        <span className={styles.value}>
-                          <Counter
-                            value={statItem.value}
-                            suffix={statItem.suffix}
-                            decimals={statItem.decimals}
+                        <div className={styles.inlineValueRow} data-admin-ui="true">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className={styles.inlineNumber}
+                            value={draft.valueStr}
+                            aria-label={`Stat ${i + 1} number`}
+                            placeholder="195"
+                            onChange={(e) => updateStatField(i, { valueStr: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSave();
+                            }}
                           />
-                        </span>
-                        <span className={styles.label}>{statItem.label}</span>
+                          <input
+                            type="text"
+                            className={styles.inlineSuffix}
+                            value={draft.suffix}
+                            aria-label={`Stat ${i + 1} suffix`}
+                            placeholder="K+"
+                            onChange={(e) => updateStatField(i, { suffix: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSave();
+                            }}
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          className={styles.inlineLabel}
+                          value={draft.label}
+                          aria-label={`Stat ${i + 1} label`}
+                          placeholder="Monthly reach"
+                          data-admin-ui="true"
+                          onChange={(e) => updateStatField(i, { label: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSave();
+                          }}
+                        />
                       </>
-                    )
-                  )}
+                    ) : (
+                      statItem && (
+                        <>
+                          <span className={styles.value}>
+                            <Counter
+                              value={statItem.value}
+                              suffix={statItem.suffix}
+                              decimals={statItem.decimals}
+                            />
+                          </span>
+                          <span className={styles.label}>{statItem.label}</span>
+                          {i === 0 && reachMultiple && (
+                            <span className={styles.multiple}>
+                              Reach of about {reachMultiple} times my follower count
+                            </span>
+                          )}
+                        </>
+                      )
+                    )}
+                  </div>
                 </div>
               </Reveal>
             );

@@ -1,0 +1,35 @@
+.wrap {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.stroke {
+  position: absolute;
+  z-index: -1;
+  left: -8%;
+  width: 116%;
+  top: 34%;
+  height: 66%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.paint {
+  fill: none;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+}
+
+.light {
+  opacity: 0.8;
+
+  .paint {
+    stroke: color-mix(in srgb, var(--c-accent) 62%, #fff);
+  }
+}
+
+.dark .paint {
+  stroke: var(--c-accent);
+}

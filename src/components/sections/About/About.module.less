@@ -26,10 +26,7 @@
 .portrait {
   position: relative;
   aspect-ratio: 3 / 4;
-  border-radius: @radius-xl;
-  overflow: hidden;
-  box-shadow: @shadow-lg;
-  border: 1px solid @border;
+  .floating-sheet-shadow();
 
   img {
     width: 100%;
@@ -47,21 +44,14 @@
 
 .polaroid {
   position: relative;
-  padding: 0;
-  background: var(--c-paper);
-  border: 4px solid var(--c-paper);
-  border-radius: @radius-lg;
-  box-shadow:
-    0 24px 52px -18px rgba(27, 6, 15, 0.36),
-    0 0 0 1px var(--c-border);
-  overflow: hidden;
+  .floating-sheet-shadow();
+  rotate: 3deg;
 }
 
 .polaroidPhoto {
   position: relative;
   aspect-ratio: 1;
   width: 100%;
-  border-radius: calc(@radius-lg - 4px);
   overflow: hidden;
 
   img {
@@ -101,7 +91,7 @@
   margin: @space-6 0;
   padding: @space-4 @space-5;
   border-left: 3px solid var(--c-highlight);
-  border-radius: 0 @radius-md @radius-md 0;
+  border-radius: 0;
   background: var(--c-linen);
   font-family: @font-display;
   font-style: italic;
@@ -120,10 +110,5 @@
 .facts {
   display: flex;
   flex-wrap: wrap;
-  gap: @space-2;
-
-  span {
-    font-size: 13px;
-    padding: 8px 14px;
-  }
+  gap: @space-3 @space-3;
 }

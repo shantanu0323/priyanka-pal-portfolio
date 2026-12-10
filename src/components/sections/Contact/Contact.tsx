@@ -49,7 +49,12 @@ export default function Contact() {
             <EditableText copyKey="contact.title" fallback={contact.title} />
           </h2>
         ) : (
-          <WordReveal text={contactTitle} className={styles.title} delay={0.05} />
+          <WordReveal
+            text={contactTitle}
+            className={styles.title}
+            delay={0.05}
+            brushWord="memorable"
+          />
         )}
         <Reveal delay={0.1}>
           <p className={styles.description}>
@@ -115,7 +120,7 @@ export default function Contact() {
             <span aria-hidden>·</span>
             <span>Available worldwide</span>
             <span aria-hidden>·</span>
-            <span>Replies within 24h</span>
+            <strong>Replies within 24h</strong>
           </p>
         </Reveal>
 

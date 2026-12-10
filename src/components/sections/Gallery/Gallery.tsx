@@ -975,7 +975,6 @@ export default function Gallery() {
         <div className={styles.head}>
           <SectionHeading
             eyebrow={gallery.eyebrow}
-            index="02"
             title={gallery.title}
             description={gallery.description}
             copyPrefix="gallery"

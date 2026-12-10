@@ -128,7 +128,7 @@ export const site = {
     primaryCta: { label: "Work with me", href: "#contact" },
     secondaryCta: { label: "Watch reels", href: "#reels" },
     badge: { value: "195K+", label: "monthly reach" },
-    badgeSecondary: { value: "77%", label: "Berlin audience" },
+    badgeFollowers: { label: "followers" },
     photos: [photos.petra, photos.wadiRum, photos.pyramids],
   },
 
@@ -148,7 +148,7 @@ export const site = {
 
   about: {
     eyebrow: "About me",
-    title: "Hi, I'm Priyanka 👋",
+    title: "Hi, I'm Priyanka",
     paragraphs: [
       "I'm a Berlin-based content creator who travels the non-influencer way — skipping the three blue domes for the spots nobody's posting yet.",
       "A couple of years ago I started over: a new city, a new career, and a camera roll that kept filling up. Since then I've explored 8 countries in a single year, fallen hard for Montenegro's mountains and Lake Como's mornings, and eaten my way through Berlin's best tables.",
@@ -156,10 +156,10 @@ export const site = {
     ],
     quote: "Stop loaning someone else's vacation.",
     facts: [
-      "📍 Berlin",
-      "✈️ 8 countries in a year",
-      "🎥 Reels · UGC · Stories",
-      "🍜 Food · Travel · Lifestyle",
+      "Berlin",
+      "8 countries in a year",
+      "Reels · UGC · Stories",
+      "Food · Travel · Lifestyle",
     ],
     photo: photos.amman,
     photoSecondary: photos.boat,
@@ -327,22 +327,22 @@ export const site = {
     items: [
       {
         name: "Instagram Story",
-        price: "€30 – €50",
-        priceNote: "starting from",
+        price: "€30–50",
+        priceNote: "per story",
         features: ["Video / photo shooting & editing", "Copywriting"],
         cta: "Book now",
       },
       {
         name: "Instagram Reel",
-        price: "€60 – €80",
-        priceNote: "starting from",
+        price: "€60–80",
+        priceNote: "per reel",
         features: ["Creative concept", "Video shooting & editing", "Copywriting"],
         cta: "Book now",
       },
       {
         name: "All-Inclusive",
-        price: "€100 – €150",
-        priceNote: "starting from",
+        price: "€100–150",
+        priceNote: "per bundle",
         features: ["Creative concept", "2 video edits + 2 stories", "Copywriting"],
         highlight: true,
         cta: "Book now",

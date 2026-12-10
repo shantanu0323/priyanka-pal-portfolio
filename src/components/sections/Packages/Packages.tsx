@@ -5,10 +5,10 @@ import {
   Check,
   Loader2,
   Pencil,
+  Plane,
   Plus,
   RotateCcw,
   Save,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -16,6 +16,8 @@ import { useRef, useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
+import HoloOverlay from "src/components/ui/HoloSheet/HoloOverlay";
+import LabelTape from "src/components/ui/LabelTape/LabelTape";
 import Reveal from "src/components/ui/Reveal/Reveal";
 import SectionHeading from "src/components/ui/SectionHeading/SectionHeading";
 import { mailto, site } from "src/data/site";
@@ -25,9 +27,17 @@ import styles from "./Packages.module.less";
 
 const { packages: staticPackages } = site;
 
+function ticketDestination(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes("all")) return "Bundle";
+  if (n.includes("story")) return "Story";
+  if (n.includes("reel")) return "Reel";
+  return "Your idea";
+}
+
 function buildPackageMailto(pkg: PackageItem): string {
   const nameLower = pkg.name.toLowerCase();
-  const priceSummary = [pkg.priceNote, pkg.price].filter(Boolean).join(" ").trim();
+  const priceSummary = [pkg.price, pkg.priceNote].filter(Boolean).join(" ").trim();
   const priceParen = priceSummary ? ` (${priceSummary})` : "";
 
   if (nameLower.includes("story") && !nameLower.includes("all")) {
@@ -205,7 +215,7 @@ export default function Packages() {
       ...prev,
       {
         name: "New Package",
-        priceNote: "starting from",
+        priceNote: "per piece",
         price: "€100",
         featuresText: "Creative concept\nVideo shooting & editing",
         cta: "Book now",
@@ -282,7 +292,6 @@ export default function Packages() {
         <div className={styles.headRow}>
           <SectionHeading
             eyebrow={staticPackages.eyebrow}
-            index="05"
             title={staticPackages.title}
             description={packages.description}
             copyPrefix="packages"
@@ -489,48 +498,66 @@ export default function Packages() {
               delay={i * 0.1}
               className={styles.cell}
             >
-              <div
-                className={cx(
-                  styles.card,
-                  p.highlight && styles.highlight,
-                  editMode && !editing && styles.cardEditable
-                )}
-                title={editMode && !editing ? 'Click "Edit packages" above to edit' : undefined}
-                onClick={
-                  editMode && !editing
-                    ? (e) => {
-                        e.preventDefault();
-                        guideToEditor();
-                      }
-                    : undefined
-                }
-              >
-                {p.highlight && (
-                  <span className={styles.badge}>
-                    <Sparkles aria-hidden /> {packages.highlightLabel}
-                  </span>
-                )}
-                <h3 className={styles.name}>{p.name}</h3>
-                <p className={styles.price}>
-                  <small>{p.priceNote}</small>
-                  {p.price}
-                </p>
-                <ul className={styles.features}>
-                  {p.features.map((f, fi) => (
-                    <li key={`${fi}-${f}`}>
-                      <Check aria-hidden />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  href={buildPackageMailto(p)}
-                  variant={p.highlight ? "primary" : "ghost"}
-                  icon={<ArrowUpRight />}
-                  className={styles.button}
+              <div className={styles.shadow}>
+                <div
+                  className={cx(
+                    styles.card,
+                    p.highlight && styles.highlight,
+                    editMode && !editing && styles.cardEditable
+                  )}
+                  title={editMode && !editing ? 'Click "Edit packages" above to edit' : undefined}
+                  onClick={
+                    editMode && !editing
+                      ? (e) => {
+                          e.preventDefault();
+                          guideToEditor();
+                        }
+                      : undefined
+                  }
                 >
-                  {p.cta}
-                </Button>
+                  <HoloOverlay tone={p.highlight ? "dark" : "light"} />
+                  {p.highlight && (
+                    <span className={styles.popular}>
+                      <LabelTape tone="accent">{packages.highlightLabel}</LabelTape>
+                    </span>
+                  )}
+                  <div className={styles.route} aria-hidden>
+                    <span>
+                      <small>From</small>
+                      <b>Brief</b>
+                    </span>
+                    <span className={styles.routeMid}>
+                      <Plane />
+                    </span>
+                    <span className={styles.routeTo}>
+                      <small>To</small>
+                      <b>{ticketDestination(p.name)}</b>
+                    </span>
+                  </div>
+                  <h3 className={styles.name}>{p.name}</h3>
+                  <p className={styles.price}>
+                    {p.price}
+                    <small>{p.priceNote}</small>
+                  </p>
+                  <ul className={styles.features}>
+                    {p.features.map((f, fi) => (
+                      <li key={`${fi}-${f}`}>
+                        <Check aria-hidden />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    href={buildPackageMailto(p)}
+                    variant={p.highlight ? "primary" : "ghost"}
+                    icon={<ArrowUpRight />}
+                    className={styles.button}
+                    wrapClassName={styles.buttonWrap}
+                  >
+                    {p.cta}
+                  </Button>
+                  <span className={styles.barcode} aria-hidden />
+                </div>
               </div>
             </Reveal>
           ))}

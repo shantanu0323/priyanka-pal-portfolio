@@ -1,0 +1,27 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(35% 45% at var(--mx, 50%) var(--my, 40%), rgba(255, 255, 255, 0.5), transparent 70%),
+    linear-gradient(
+      calc(100deg + (var(--mx, 50%) - 50%) * 1.2),
+      #ffb3e6,
+      #b3ecff 25%,
+      #fff3b0 50%,
+      #c6ffd9 75%,
+      #e2c8ff
+    );
+}
+
+// Pastels vanish under `overlay` on cream, so light surfaces multiply in a faint tint instead.
+.light {
+  mix-blend-mode: multiply;
+  opacity: 0.16;
+}
+
+.dark {
+  mix-blend-mode: overlay;
+  opacity: 0.3;
+}
