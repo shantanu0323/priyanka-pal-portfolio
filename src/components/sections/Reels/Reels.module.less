@@ -65,7 +65,7 @@
   min-width: 0;
   display: flex;
   container-type: inline-size;
-  filter: drop-shadow(0 14px 24px color-mix(in srgb, var(--c-ink-deep) 9%, transparent));
+  .ticket-shadow();
   transition:
     opacity 0.2s @ease-out,
     transform 0.25s @ease-out;
@@ -75,6 +75,14 @@
   display: flex;
   width: 100%;
   min-width: 0;
+
+  // Phone carousel: off-screen cards never enter the viewport, so the
+  // scroll-reveal would leave them blank until swiped. Show them as-is.
+  .below(@bp-sm; {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  });
 }
 
 .itemEditable {

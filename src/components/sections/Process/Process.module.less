@@ -248,10 +248,9 @@
 
 .rowHead {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: @space-2 @space-4;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: @space-2;
 
   h3 {
     margin: 0;
@@ -266,6 +265,7 @@
 
 .timing {
   flex-shrink: 0;
+  order: -1;
   font-size: 14px;
   transition: transform 0.3s @ease-out;
 }

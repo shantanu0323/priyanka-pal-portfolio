@@ -283,17 +283,26 @@
 .toggle {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  background: @surface;
-  border: 1px solid @border;
+  background: var(--c-ink);
+  border: 1px solid var(--c-ink);
+  color: var(--c-on-dark);
   cursor: pointer;
+  position: relative;
   .focus-ring();
 
+  // Keep a 44px tap target while the visible button is smaller.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+  }
+
   svg {
-    width: 20px;
-    height: 20px;
+    width: 17px;
+    height: 17px;
   }
 
   .from(@bp-md; {

@@ -241,7 +241,7 @@ export default function Reels() {
             </button>
           )}
           <Reveal className={styles.more}>
-            <Button href={staticReels.more.href} external variant="outline" icon={<Instagram />}>
+            <Button href={staticReels.more.href} external variant="primary" icon={<Instagram />}>
               <EditableText copyKey="reels.more" fallback={staticReels.more.label} />
             </Button>
           </Reveal>

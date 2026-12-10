@@ -10,10 +10,11 @@
 
 .grid {
   display: grid;
-  gap: @space-5;
+  grid-template-columns: repeat(2, 1fr);
+  gap: @space-3;
 
   .from(@bp-sm; {
-    grid-template-columns: repeat(2, 1fr);
+    gap: @space-5;
   });
 
   .from(@bp-lg; {
@@ -543,3 +544,94 @@
     transform: rotate(360deg);
   }
 }
+
+// Phone 2x2: ~160px-wide tickets, so everything steps down.
+.below(@bp-sm; {
+  .card {
+    gap: @space-3;
+    padding: @space-5 @space-3 @space-4;
+    --notch-y: 66px;
+  }
+
+  .route {
+    height: 46px;
+    padding-bottom: @space-2;
+
+    small {
+      font-size: 8px;
+    }
+
+    b {
+      font-size: 14px;
+    }
+  }
+
+  .routeMid {
+    padding-inline: 2px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
+  .name {
+    font-size: 12px;
+  }
+
+  .price {
+    font-size: 22px;
+
+    small {
+      font-size: 11px;
+    }
+  }
+
+  .features {
+    gap: @space-2;
+    padding-top: @space-3;
+    font-size: 12px;
+    line-height: 1.35;
+
+    li {
+      gap: 6px;
+    }
+
+    svg {
+      width: 13px;
+      height: 13px;
+      margin-top: 2px;
+    }
+  }
+
+  .button {
+    font-size: 12px;
+    padding: 10px 0 10px 10px;
+    white-space: nowrap;
+
+    // Button s arrow segment (last child; its class is scoped to Button).
+    > span:last-child {
+      width: 34px;
+      margin-block: -10px;
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+  }
+
+  .barcode {
+    height: 20px;
+  }
+
+  // Smaller tape so it clears the FROM/TO labels on a narrow ticket.
+  .card .popular {
+    top: 2px;
+
+    > * {
+      padding: 2px 7px 3px;
+      font-size: 11px;
+    }
+  }
+});
