@@ -59,6 +59,104 @@
   color: var(--c-accent);
 }
 
+.editChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editTextBtn {
+  border: 0;
+  border-bottom: 1.5px dotted color-mix(in srgb, var(--c-accent) 75%, transparent);
+  padding: 0 2px 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+
+  &:hover {
+    color: var(--c-cream);
+    border-bottom-color: var(--c-accent);
+  }
+}
+
+.editInput {
+  width: 150px;
+  padding: 4px 10px;
+  border-radius: @radius-pill;
+  border: 1px solid var(--c-accent);
+  background: rgba(255, 250, 243, 0.12);
+  color: #fffaf3;
+  font-family: @font-display;
+  font-size: 22px;
+  line-height: 1.1;
+  outline: none;
+}
+
+.removeBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 250, 243, 0.2);
+  background: rgba(255, 250, 243, 0.08);
+  color: rgba(255, 250, 243, 0.72);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background 0.15s @ease-out,
+    border-color 0.15s @ease-out,
+    color 0.15s @ease-out;
+
+  &:hover {
+    background: rgba(255, 92, 92, 0.24);
+    border-color: rgba(255, 120, 120, 0.65);
+    color: #ffb3b3;
+  }
+}
+
+.addForm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addConfirmBtn {
+  padding: 6px 12px;
+  border-radius: @radius-pill;
+  border: 0;
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  font-family: @font-body;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: @radius-pill;
+  border: 1px dashed color-mix(in srgb, var(--c-accent) 70%, transparent);
+  background: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  color: var(--c-on-dark);
+  font-family: @font-body;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s @ease-out,
+    border-color 0.15s @ease-out;
+
+  &:hover {
+    background: var(--c-accent);
+    border-color: var(--c-accent);
+    color: var(--c-on-accent);
+  }
+}
+
 @keyframes scroll {
   to {
     transform: translateX(-50%);

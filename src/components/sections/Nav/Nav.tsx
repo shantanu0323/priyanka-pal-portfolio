@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { site } from "src/data/site";
 import { cx } from "src/lib/cx";
 import { ease } from "src/lib/motion";
@@ -10,14 +10,47 @@ const { links, cta } = site.nav;
 
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [overDark, setOverDark] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("");
+  const lastScrollY = useRef(0);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    lastScrollY.current = window.scrollY;
+
+    const updateNav = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+
+      const darkSections = document.querySelectorAll<HTMLElement>('[data-nav-surface="dark"]');
+      let isOverDark = false;
+      darkSections.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= 48 && rect.bottom >= 48) {
+          isOverDark = true;
+        }
+      });
+      setOverDark(isOverDark);
+
+      const delta = y - lastScrollY.current;
+      if (y <= 60) {
+        setHidden(false);
+      } else if (delta > 6) {
+        setHidden(true);
+      } else if (delta < -6) {
+        setHidden(false);
+      }
+      lastScrollY.current = y;
+    };
+
+    updateNav();
+    window.addEventListener("scroll", updateNav, { passive: true });
+    window.addEventListener("resize", updateNav, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateNav);
+      window.removeEventListener("resize", updateNav);
+    };
   }, []);
 
   useEffect(() => {
@@ -49,7 +82,15 @@ export default function Nav() {
   const close = () => setOpen(false);
 
   return (
-    <header className={cx(styles.nav, (scrolled || open) && styles.scrolled)}>
+    <header
+      className={cx(
+        styles.nav,
+        (scrolled || open) && styles.scrolled,
+        scrolled && overDark && !open && styles.overDark,
+        hidden && !open && styles.hidden
+      )}
+      onFocus={() => setHidden(false)}
+    >
       <div className={styles.inner}>
         <div className={styles.brand}>
           <a href="#top" className={styles.logo} onClick={close}>

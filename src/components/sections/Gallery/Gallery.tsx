@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Gauge,
+  GripVertical,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -55,10 +55,10 @@ const { gallery } = site;
 const DRAG_THRESHOLD_PX = 6;
 const SPEED_PRESETS = [
   { label: "Off", value: 0 },
-  { label: "Slow", value: 16 },
+  { label: "Slow", value: 15 },
   { label: "Medium", value: 30 },
-  { label: "Fast", value: 55 },
-  { label: "Brisk", value: 85 },
+  { label: "Fast", value: 45 },
+  { label: "Brisk", value: 60 },
 ] as const;
 
 function LightboxImage({ src, thumbSrc, alt }: { src: string; thumbSrc: string; alt: string }) {
@@ -175,13 +175,13 @@ function ScrollableMarqueeRow({
     if (el.scrollLeft >= half) {
       el.scrollLeft -= half;
       posRef.current = el.scrollLeft;
-    } else if (el.scrollLeft <= 1 && direction === -1) {
+    } else if (el.scrollLeft <= 1) {
       el.scrollLeft += half;
       posRef.current = el.scrollLeft;
     } else {
       posRef.current = el.scrollLeft;
     }
-  }, [editMode, direction]);
+  }, [editMode]);
 
   // Constant pixel-per-second auto-scroll loop, independent of photo count.
   useEffect(() => {
@@ -205,7 +205,7 @@ function ScrollableMarqueeRow({
       if (half > 0) {
         if (!initializedRef.current) {
           initializedRef.current = true;
-          posRef.current = direction === -1 ? Math.max(0, half - el.clientWidth) : 0;
+          posRef.current = direction === -1 ? Math.max(2, half - el.clientWidth) : 2;
           el.scrollLeft = posRef.current;
         }
 
@@ -250,6 +250,18 @@ function ScrollableMarqueeRow({
       onTouchMove={() => {
         manualPauseUntilRef.current = performance.now() + 600;
       }}
+      onDragOver={(e) => {
+        if (!editMode) return;
+        const el = scrollerRef.current;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const edge = 76;
+        if (e.clientX < rect.left + edge) {
+          el.scrollLeft -= 14;
+        } else if (e.clientX > rect.right - edge) {
+          el.scrollLeft += 14;
+        }
+      }}
       onScroll={wrapScroll}
       onPointerDown={(e) => {
         if (editMode || e.pointerType !== "mouse" || e.button !== 0) return;
@@ -268,8 +280,19 @@ function ScrollableMarqueeRow({
         draggedDistanceRef.current = Math.max(draggedDistanceRef.current, Math.abs(dx));
         if (draggedDistanceRef.current >= DRAG_THRESHOLD_PX) {
           if (!isDragging) setIsDragging(true);
-          el.scrollLeft = dragStartScrollRef.current - dx;
-          wrapScroll();
+          let nextScroll = dragStartScrollRef.current - dx;
+          const half = getHalfWidth();
+          if (half > 0) {
+            if (nextScroll >= half) {
+              nextScroll -= half;
+              dragStartScrollRef.current -= half;
+            } else if (nextScroll <= 1) {
+              nextScroll += half;
+              dragStartScrollRef.current += half;
+            }
+          }
+          el.scrollLeft = nextScroll;
+          posRef.current = nextScroll;
         }
       }}
       onPointerUp={() => {
@@ -315,9 +338,35 @@ export default function Gallery() {
   const [open, setOpen] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [dropId, setDropId] = useState<string | null>(null);
+  const [fileDropId, setFileDropId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: "before" | "after" } | null>(
+    null
+  );
+  const [optimisticItems, setOptimisticItems] = useState<ResolvedGalleryItem[] | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const replaceInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const displayItems = optimisticItems ?? items;
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-gallery-menu]")) return;
+      setOpenMenuId(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenuId(null);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenuId]);
 
   const isOpen = open !== null;
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -413,21 +462,36 @@ export default function Gallery() {
     }
   };
 
-  const handleMove = async (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= items.length) return;
-    setBusyId(items[index].id);
+  const handleReorderDrop = async (
+    sourceId: string,
+    targetId: string,
+    side: "before" | "after"
+  ) => {
+    if (sourceId === targetId) return;
+    const base = optimisticItems ?? items;
+    const fromIdx = base.findIndex((m) => m.id === sourceId);
+    const toIdx = base.findIndex((m) => m.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    const next = [...base];
+    const [moved] = next.splice(fromIdx, 1);
+    const adjustedTarget = next.findIndex((m) => m.id === targetId);
+    if (adjustedTarget < 0) return;
+    const insertAt = side === "after" ? adjustedTarget + 1 : adjustedTarget;
+    next.splice(insertAt, 0, moved);
+
+    // No-op if order didn't actually change
+    if (next.every((m, idx) => m.id === base[idx]?.id)) return;
+
+    setOptimisticItems(next);
     try {
       await trackSave("Reordering gallery…", async () => {
         await ensureGallerySeeded();
-        const next = [...items];
-        const [moved] = next.splice(index, 1);
-        next.splice(target, 0, moved);
         await reorderGalleryItems(next.map((m, pos) => ({ id: m.id, position: pos })));
         await refreshImages();
       });
     } finally {
-      setBusyId(null);
+      setOptimisticItems(null);
     }
   };
 
@@ -502,7 +566,7 @@ export default function Gallery() {
     }
   }, [open, items]);
 
-  const indexedItems = items.map((item, idx) => ({ item, idx }));
+  const indexedItems = displayItems.map((item, idx) => ({ item, idx }));
   const splitAt = Math.ceil(indexedItems.length / 2);
   const topRowItems = indexedItems.slice(0, splitAt);
   const bottomRowItems = indexedItems.slice(splitAt);
@@ -550,18 +614,90 @@ export default function Gallery() {
                 ? "auto"
                 : "low"
             : "low";
+          const isDraggingCard = draggedId === p.id;
+          const dropSide = dropTarget?.id === p.id ? dropTarget.side : null;
+          const isMenuOpen = openMenuId === p.id;
+
           return (
             <li
               key={key}
-              className={cx(styles.item, p.wide && styles.wide, !p.visible && styles.itemHidden)}
+              className={cx(
+                styles.item,
+                p.wide && styles.wide,
+                !p.visible && styles.itemHidden,
+                editMode && !copy && styles.itemEditable,
+                isDraggingCard && styles.itemDragging,
+                dropSide === "before" && styles.itemDropBefore,
+                dropSide === "after" && styles.itemDropAfter,
+                isMenuOpen && styles.itemMenuOpen
+              )}
+              draggable={editMode && !copy && !isBusy}
+              onDragStart={(e) => {
+                if (!editMode || copy || isBusy) return;
+                setOpenMenuId(null);
+                setDraggedId(p.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", p.id);
+              }}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDropTarget(null);
+                setFileDropId(null);
+              }}
+              onDragOver={(e) => {
+                if (!editMode || copy) return;
+                e.preventDefault();
+                if (draggedId) {
+                  e.dataTransfer.dropEffect = "move";
+                  if (draggedId === p.id) {
+                    if (dropTarget) setDropTarget(null);
+                    return;
+                  }
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const side: "before" | "after" =
+                    e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+                  if (dropTarget?.id !== p.id || dropTarget.side !== side) {
+                    setDropTarget({ id: p.id, side });
+                  }
+                } else if (e.dataTransfer.types.includes("Files")) {
+                  e.dataTransfer.dropEffect = "copy";
+                  if (fileDropId !== p.id) setFileDropId(p.id);
+                }
+              }}
+              onDragLeave={(e) => {
+                if (!editMode || copy) return;
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                if (dropTarget?.id === p.id) setDropTarget(null);
+                if (fileDropId === p.id) setFileDropId(null);
+              }}
+              onDrop={(e) => {
+                if (!editMode || copy) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const activeDragId = draggedId || e.dataTransfer.getData("text/plain") || null;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side: "before" | "after" =
+                  e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+
+                setDraggedId(null);
+                setDropTarget(null);
+                setFileDropId(null);
+
+                if (activeDragId && activeDragId !== p.id) {
+                  handleReorderDrop(activeDragId, p.id, side);
+                  return;
+                }
+                const file = e.dataTransfer.files?.[0];
+                if (file) handleReplace(p, file);
+              }}
             >
-              <figure>
+              <figure className={styles.figure}>
                 <button
                   type="button"
                   className={cx(
                     styles.photo,
                     editMode && styles.photoEditable,
-                    dropId === p.id && styles.photoDropActive
+                    fileDropId === p.id && styles.photoDropActive
                   )}
                   onClick={(e) => {
                     if (editMode) {
@@ -570,19 +706,6 @@ export default function Gallery() {
                     }
                     openerRef.current = e.currentTarget;
                     setOpen(i);
-                  }}
-                  onDragOver={(e) => {
-                    if (!editMode) return;
-                    e.preventDefault();
-                    setDropId(p.id);
-                  }}
-                  onDragLeave={() => setDropId((prev) => (prev === p.id ? null : prev))}
-                  onDrop={(e) => {
-                    if (!editMode) return;
-                    e.preventDefault();
-                    setDropId(null);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file) handleReplace(p, file);
                   }}
                   tabIndex={copy ? -1 : undefined}
                 >
@@ -600,7 +723,6 @@ export default function Gallery() {
                   {(p.caption || editMode) && (
                     <span className={styles.captionOverlay}>{p.caption || "Untitled photo"}</span>
                   )}
-                  {editMode && !p.visible && <span className={styles.draftBadge}>Hidden</span>}
                   {isBusy && (
                     <div className={styles.busyOverlay}>
                       <Loader2 size={22} className={styles.spin} />
@@ -610,37 +732,104 @@ export default function Gallery() {
                 </button>
 
                 {editMode && !copy && (
-                  <div className={styles.editControls} data-admin-ui="true">
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={i === 0 || isBusy}
-                      onClick={() => handleMove(i, -1)}
-                      aria-label="Move left"
-                      title="Move left"
+                  <>
+                    <div className={styles.topLeftBadges} data-admin-ui="true">
+                      <span className={styles.dragPill} title="Drag to reorder" aria-hidden="true">
+                        <GripVertical size={12} />
+                        <span>{i + 1}</span>
+                      </span>
+                      {!p.visible && <span className={styles.draftBadge}>Hidden</span>}
+                    </div>
+
+                    <div
+                      className={styles.cardActions}
+                      data-admin-ui="true"
+                      data-gallery-menu="true"
                     >
-                      <ArrowLeft size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={i === items.length - 1 || isBusy}
-                      onClick={() => handleMove(i, 1)}
-                      aria-label="Move right"
-                      title="Move right"
-                    >
-                      <ArrowRight size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={isBusy}
-                      onClick={() => replaceInputs.current[p.id]?.click()}
-                      aria-label="Replace photo"
-                      title="Replace photo (or drop image)"
-                    >
-                      <RefreshCw size={13} />
-                    </button>
+                      <button
+                        type="button"
+                        className={styles.actionPillBtn}
+                        disabled={isBusy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(null);
+                          setEditingItemId(p.id);
+                        }}
+                        aria-label="Edit photo framing and caption"
+                        title="Edit framing & caption"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className={cx(styles.actionPillBtn, isMenuOpen && styles.actionPillActive)}
+                        disabled={isBusy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId((prev) => (prev === p.id ? null : p.id));
+                        }}
+                        aria-label="More photo actions"
+                        aria-expanded={isMenuOpen}
+                        title="More actions"
+                      >
+                        <MoreHorizontal size={14} />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div className={styles.actionMenu} role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.menuItem}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              replaceInputs.current[p.id]?.click();
+                            }}
+                          >
+                            <RefreshCw size={13} />
+                            <span>Replace photo</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.menuItem}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              handleRotate(p);
+                            }}
+                          >
+                            <RotateCw size={13} />
+                            <span>Rotate 90°</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.menuItem}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              handleToggleVisible(p);
+                            }}
+                          >
+                            {p.visible ? <EyeOff size={13} /> : <Eye size={13} />}
+                            <span>{p.visible ? "Hide photo" : "Show photo"}</span>
+                          </button>
+                          <div className={styles.menuDivider} role="separator" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={cx(styles.menuItem, styles.menuItemDanger)}
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              handleDelete(p);
+                            }}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
                     <input
                       ref={(el) => {
                         replaceInputs.current[p.id] = el;
@@ -654,47 +843,7 @@ export default function Gallery() {
                         e.target.value = "";
                       }}
                     />
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={isBusy}
-                      onClick={() => handleRotate(p)}
-                      aria-label="Rotate photo 90° clockwise"
-                      title="Rotate 90°"
-                    >
-                      <RotateCw size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={isBusy}
-                      onClick={() => setEditingItemId(p.id)}
-                      aria-label="Edit photo framing and caption"
-                      title="Edit framing, caption & layout"
-                    >
-                      <Pencil size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.ctrlBtn}
-                      disabled={isBusy}
-                      onClick={() => handleToggleVisible(p)}
-                      aria-label={p.visible ? "Hide photo" : "Show photo"}
-                      title={p.visible ? "Hide" : "Show"}
-                    >
-                      {p.visible ? <Eye size={13} /> : <EyeOff size={13} />}
-                    </button>
-                    <button
-                      type="button"
-                      className={cx(styles.ctrlBtn, styles.dangerBtn)}
-                      disabled={isBusy}
-                      onClick={() => handleDelete(p)}
-                      aria-label="Delete photo"
-                      title="Delete"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
+                  </>
                 )}
               </figure>
             </li>
@@ -822,7 +971,7 @@ export default function Gallery() {
         />
       </svg>
 
-      <div className={styles.gallery}>
+      <div className={styles.gallery} data-nav-surface="dark">
         <div className={styles.head}>
           <SectionHeading
             eyebrow={gallery.eyebrow}
@@ -903,7 +1052,7 @@ export default function Gallery() {
             paused={isOpen}
             editMode={editMode}
           >
-            {renderRow(topRowItems, false, bottomRowItems.length === 0, {
+            {renderRow(topRowItems, false, true, {
               revealGroup: topRowReveal,
             })}
             {!editMode && renderRow(topRowItems, true, false)}

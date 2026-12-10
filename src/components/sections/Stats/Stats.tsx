@@ -1,4 +1,4 @@
-import { Eye, Heart, Loader2, MapPin, Pencil, RotateCcw, Save, Users, X } from "lucide-react";
+import { Eye, Heart, Loader2, MapPin, RotateCcw, Save, Users, X } from "lucide-react";
 import { useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
@@ -46,33 +46,43 @@ export default function Stats() {
   const editMode = isAdmin && mode === "edit";
   const { stats, statsCustomized, refreshSettings } = useSiteSettings();
 
-  const [editing, setEditing] = useState(false);
-  const [drafts, setDrafts] = useState<StatDraft[]>([]);
-  const [noteDraft, setNoteDraft] = useState("");
+  const [drafts, setDrafts] = useState<StatDraft[] | null>(null);
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const openEditor = () => {
-    setDrafts(toDrafts(stats.items));
-    setNoteDraft(stats.note);
-    setError(null);
-    setEditing(true);
+  const activeDrafts = drafts ?? toDrafts(stats.items);
+  const activeNote = noteDraft ?? stats.note;
+  const isDirty = drafts !== null || noteDraft !== null;
+
+  const updateStatField = (idx: number, patch: Partial<StatDraft>) => {
+    setDrafts((prev) => {
+      const base = prev ?? toDrafts(stats.items);
+      return base.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+    });
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
+  const handleDiscard = () => {
+    setDrafts(null);
+    setNoteDraft(null);
+    setError(null);
+  };
+
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (saving || !isDirty) return;
     setSaving(true);
     setError(null);
     try {
       await trackSave("Saving monthly stats…", async () => {
         await saveSiteSetting("stats", {
-          items: drafts.map(parseDraft),
-          note: noteDraft.trim(),
+          items: activeDrafts.map(parseDraft),
+          note: activeNote.trim(),
         });
         await refreshSettings();
       });
-      setEditing(false);
+      setDrafts(null);
+      setNoteDraft(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save stats.");
     } finally {
@@ -86,9 +96,12 @@ export default function Stats() {
     setSaving(true);
     setError(null);
     try {
-      await resetSiteSetting("stats");
-      await refreshSettings();
-      setEditing(false);
+      await trackSave("Resetting monthly stats…", async () => {
+        await resetSiteSetting("stats");
+        await refreshSettings();
+      });
+      setDrafts(null);
+      setNoteDraft(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset stats.");
     } finally {
@@ -107,92 +120,9 @@ export default function Stats() {
             description={staticStats.description}
             copyPrefix="stats"
           />
-          {editMode && !editing && (
-            <button
-              type="button"
-              className={styles.editBtn}
-              onClick={openEditor}
-              data-admin-ui="true"
-            >
-              <Pencil size={14} />
-              <span>Edit stats</span>
-            </button>
-          )}
-        </div>
-
-        {editMode && editing && (
-          <form className={styles.editorCard} onSubmit={handleSave} data-admin-ui="true">
-            <div className={styles.editorGrid}>
-              {drafts.map((d, idx) => (
-                <div key={idx} className={styles.editorItem}>
-                  <div className={styles.editorNumRow}>
-                    <label className={styles.field}>
-                      <span>Number</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={d.valueStr}
-                        onChange={(e) =>
-                          setDrafts((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, valueStr: e.target.value } : item
-                            )
-                          )
-                        }
-                        placeholder="195"
-                        required
-                      />
-                    </label>
-                    <label className={styles.field}>
-                      <span>Suffix</span>
-                      <input
-                        type="text"
-                        value={d.suffix}
-                        onChange={(e) =>
-                          setDrafts((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, suffix: e.target.value } : item
-                            )
-                          )
-                        }
-                        placeholder="K+, %, K"
-                      />
-                    </label>
-                  </div>
-                  <label className={styles.field}>
-                    <span>Label</span>
-                    <input
-                      type="text"
-                      value={d.label}
-                      onChange={(e) =>
-                        setDrafts((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, label: e.target.value } : item
-                          )
-                        )
-                      }
-                      placeholder="Monthly reach"
-                      required
-                    />
-                  </label>
-                </div>
-              ))}
-            </div>
-
-            <label className={styles.field}>
-              <span>Footnote</span>
-              <input
-                type="text"
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Monthly averages · updated 2026"
-              />
-            </label>
-
-            {error && <p className={styles.error}>{error}</p>}
-
-            <div className={styles.editorActions}>
-              {statsCustomized && (
+          {editMode && (isDirty || statsCustomized) && (
+            <div className={styles.inlineBar} data-admin-ui="true">
+              {statsCustomized && !isDirty && (
                 <button
                   type="button"
                   className={cx(styles.ghostBtn, styles.dangerBtn)}
@@ -200,70 +130,128 @@ export default function Stats() {
                   onClick={handleReset}
                 >
                   <RotateCcw size={13} />
-                  <span>Reset to defaults</span>
+                  <span>Reset defaults</span>
                 </button>
               )}
-              <div className={styles.editorRight}>
-                <button
-                  type="button"
-                  className={styles.ghostBtn}
-                  disabled={saving}
-                  onClick={() => setEditing(false)}
-                >
-                  <X size={13} />
-                  <span>Cancel</span>
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? <Loader2 size={14} className={styles.spin} /> : <Save size={14} />}
-                  <span>{saving ? "Saving…" : "Save stats"}</span>
-                </button>
-              </div>
+              {isDirty && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.ghostBtn}
+                    disabled={saving}
+                    onClick={handleDiscard}
+                  >
+                    <X size={13} />
+                    <span>Discard</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.primaryBtn}
+                    disabled={saving}
+                    onClick={() => handleSave()}
+                  >
+                    {saving ? <Loader2 size={14} className={styles.spin} /> : <Save size={14} />}
+                    <span>{saving ? "Saving…" : "Save stats"}</span>
+                  </button>
+                </>
+              )}
             </div>
-          </form>
-        )}
+          )}
+        </div>
+
+        {error && <p className={styles.error}>{error}</p>}
 
         <ul className={styles.grid}>
-          {stats.items.map((s, i) => {
+          {(editMode ? activeDrafts : stats.items).map((entry, i) => {
             const Icon = icons[i % icons.length];
+            const statItem = stats.items[i];
+            const draft = activeDrafts[i];
             return (
-              <Reveal
-                as="li"
-                key={`${i}-${s.label}`}
-                preset="tiltUp"
-                delay={i * 0.1}
-                className={styles.cell}
-              >
+              <Reveal as="li" key={i} preset="tiltUp" delay={i * 0.1} className={styles.cell}>
                 <div
                   className={cx(
                     styles.card,
                     i === 0 && styles.featured,
-                    editMode && !editing && styles.cardEditable
+                    editMode && styles.cardEditable
                   )}
-                  onClick={editMode && !editing ? openEditor : undefined}
-                  role={editMode && !editing ? "button" : undefined}
-                  tabIndex={editMode && !editing ? 0 : undefined}
-                  onKeyDown={
-                    editMode && !editing
-                      ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            openEditor();
-                          }
-                        }
-                      : undefined
-                  }
                 >
                   <Icon className={styles.icon} aria-hidden />
-                  <span className={styles.value}>
-                    <Counter value={s.value} suffix={s.suffix} decimals={s.decimals} />
-                  </span>
-                  <span className={styles.label}>{s.label}</span>
+                  {editMode && draft ? (
+                    <>
+                      <div className={styles.inlineValueRow} data-admin-ui="true">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          className={styles.inlineNumber}
+                          value={draft.valueStr}
+                          aria-label={`Stat ${i + 1} number`}
+                          placeholder="195"
+                          onChange={(e) => updateStatField(i, { valueStr: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSave();
+                          }}
+                        />
+                        <input
+                          type="text"
+                          className={styles.inlineSuffix}
+                          value={draft.suffix}
+                          aria-label={`Stat ${i + 1} suffix`}
+                          placeholder="K+"
+                          onChange={(e) => updateStatField(i, { suffix: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleSave();
+                          }}
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        className={styles.inlineLabel}
+                        value={draft.label}
+                        aria-label={`Stat ${i + 1} label`}
+                        placeholder="Monthly reach"
+                        data-admin-ui="true"
+                        onChange={(e) => updateStatField(i, { label: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleSave();
+                        }}
+                      />
+                    </>
+                  ) : (
+                    statItem && (
+                      <>
+                        <span className={styles.value}>
+                          <Counter
+                            value={statItem.value}
+                            suffix={statItem.suffix}
+                            decimals={statItem.decimals}
+                          />
+                        </span>
+                        <span className={styles.label}>{statItem.label}</span>
+                      </>
+                    )
+                  )}
                 </div>
               </Reveal>
             );
           })}
         </ul>
-        <p className={styles.note}>{stats.note}</p>
+
+        {editMode ? (
+          <input
+            type="text"
+            className={styles.inlineNote}
+            value={activeNote}
+            aria-label="Stats footnote"
+            placeholder="Monthly averages · updated 2026"
+            data-admin-ui="true"
+            onChange={(e) => setNoteDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSave();
+            }}
+          />
+        ) : (
+          <p className={styles.note}>{stats.note}</p>
+        )}
       </div>
     </section>
   );

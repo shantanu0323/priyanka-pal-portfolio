@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAdmin } from "src/components/admin/AdminContext";
 import { useSiteSettings } from "src/components/admin/SiteSettingsContext";
 import Button from "src/components/ui/Button/Button";
@@ -161,13 +161,23 @@ export default function Packages() {
   const { packages, packagesCustomized, refreshSettings } = useSiteSettings();
 
   const [editing, setEditing] = useState(false);
+  const [editHint, setEditHint] = useState(false);
   const [descriptionDraft, setDescriptionDraft] = useState("");
   const [highlightLabelDraft, setHighlightLabelDraft] = useState("");
   const [drafts, setDrafts] = useState<PackageDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const editBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const guideToEditor = () => {
+    setEditHint(true);
+    editBtnRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    editBtnRef.current?.focus({ preventScroll: true });
+    window.setTimeout(() => setEditHint(false), 4500);
+  };
 
   const openEditor = () => {
+    setEditHint(false);
     setDescriptionDraft(packages.description);
     setHighlightLabelDraft(packages.highlightLabel);
     setDrafts(toDrafts(packages.items));
@@ -279,8 +289,9 @@ export default function Packages() {
           />
           {editMode && !editing && (
             <button
+              ref={editBtnRef}
               type="button"
-              className={styles.editBtn}
+              className={cx(styles.editBtn, editHint && styles.editBtnPulse)}
               onClick={openEditor}
               data-admin-ui="true"
             >
@@ -289,6 +300,16 @@ export default function Packages() {
             </button>
           )}
         </div>
+
+        {editMode && !editing && editHint && (
+          <div className={styles.editGuideBanner} role="status" data-admin-ui="true">
+            <Pencil size={13} />
+            <span>
+              Use the <strong>Edit packages</strong> button above to edit titles, prices, features,
+              and order.
+            </span>
+          </div>
+        )}
 
         {editMode && editing && (
           <form className={styles.editorCard} onSubmit={handleSave} data-admin-ui="true">
@@ -474,6 +495,15 @@ export default function Packages() {
                   p.highlight && styles.highlight,
                   editMode && !editing && styles.cardEditable
                 )}
+                title={editMode && !editing ? 'Click "Edit packages" above to edit' : undefined}
+                onClick={
+                  editMode && !editing
+                    ? (e) => {
+                        e.preventDefault();
+                        guideToEditor();
+                      }
+                    : undefined
+                }
               >
                 {p.highlight && (
                   <span className={styles.badge}>

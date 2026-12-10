@@ -6,6 +6,9 @@ const isUserSite = repoName.endsWith(".github.io");
 // The repo subpath is only needed on GitHub Pages; custom-domain hosts (e.g. Cloudflare Pages) serve from the root.
 const isProd = process.env.NODE_ENV === "production" && process.env.GITHUB_ACTIONS === "true";
 
+const isDev = process.env.NODE_ENV === "development";
+const devApiOrigin = process.env.DEV_API_ORIGIN ?? "https://priyankainberlin.com";
+
 const lessLoader = {
   loader: "less-loader",
   options: {
@@ -16,7 +19,18 @@ const lessLoader = {
 };
 
 const nextConfig: NextConfig = {
-  output: "export",
+  ...(isDev
+    ? {
+        async rewrites() {
+          return [
+            { source: "/api/:path*", destination: `${devApiOrigin}/api/:path*` },
+            { source: "/media/:path*", destination: `${devApiOrigin}/media/:path*` },
+          ];
+        },
+      }
+    : {
+        output: "export",
+      }),
   reactStrictMode: true,
   images: {
     unoptimized: true,

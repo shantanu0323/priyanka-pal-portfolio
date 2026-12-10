@@ -116,6 +116,7 @@ export default function EditableImage({
         loading={loading}
         fetchPriority={fetchPriority}
         decoding="async"
+        draggable={false}
         onLoad={onLoad}
         onError={onError}
         style={imgStyle}
@@ -149,17 +150,19 @@ export default function EditableImage({
             data-admin-ui="true"
             onClick={stop}
             onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
               e.preventDefault();
               e.stopPropagation();
               setDropActive(true);
             }}
             onDragLeave={() => setDropActive(false)}
             onDrop={(e) => {
+              const file = e.dataTransfer.files?.[0];
+              if (!file) return;
               e.preventDefault();
               e.stopPropagation();
               setDropActive(false);
-              const file = e.dataTransfer.files?.[0];
-              if (file) handleReplace(file);
+              handleReplace(file);
             }}
           >
             <div className={styles.actions}>

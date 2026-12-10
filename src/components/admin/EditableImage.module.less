@@ -9,16 +9,16 @@
   justify-content: flex-end;
   padding: @space-2;
   border-radius: inherit;
-  outline: 2px dashed fade(@pear, 55%);
+  outline: 1.5px dashed color-mix(in srgb, var(--c-accent, @pear) 55%, transparent);
   outline-offset: -3px;
-  background: fade(@navy-ink, 14%);
+  background: transparent;
   transition:
     background 0.2s @ease-out,
     outline-color 0.2s @ease-out;
 
   &:hover {
-    background: fade(@navy-ink, 28%);
-    outline-color: @pear;
+    background: rgba(16, 6, 10, 0.14);
+    outline-color: var(--c-accent, @pear);
   }
 }
 
@@ -44,14 +44,14 @@
 .actions {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   border-radius: @radius-pill;
-  background: fade(@navy-ink, 86%);
-  border: 1px solid fade(@pear, 45%);
+  background: rgba(16, 6, 10, 0.72);
+  border: 1px solid rgba(255, 250, 243, 0.22);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 8px 24px -6px fade(#000, 70%);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.45);
 }
 
 .btn {
@@ -62,26 +62,33 @@
   border-radius: @radius-pill;
   border: 0;
   background: transparent;
-  color: @ghost;
-  font-family: @font-mono;
+  color: #fffaf3;
+  font-family: @font-body;
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    background 0.15s @ease-out,
+    color 0.15s @ease-out;
 
   &:hover:not(:disabled) {
-    background: @pear;
-    color: @text-on-pear;
+    background: var(--c-accent, @pear);
+    color: var(--c-on-accent, @text-on-pear);
   }
 
   &:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 }
 
 .compact .btn {
-  padding: 6px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
 }
 
 .busy {

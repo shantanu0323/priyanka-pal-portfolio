@@ -50,7 +50,7 @@ const DEFAULT_REELS: ReelsSettings = {
 
 export const DEFAULT_GALLERY_SPEED = 30;
 export const GALLERY_SPEED_MIN = 0;
-export const GALLERY_SPEED_MAX = 120;
+export const GALLERY_SPEED_MAX = 60;
 
 function clampGallerySpeed(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
@@ -81,6 +81,8 @@ type SiteSettingsContextValue = {
   gallerySpeed: number;
   savingGallerySpeed: boolean;
   saveGallerySpeed: (pxPerSec: number) => Promise<void>;
+  marqueeItems: string[] | null;
+  saveMarqueeItems: (items: string[]) => Promise<void>;
   copy: Record<string, string>;
   getCopy: (key: string, fallback: string) => string;
   saveCopy: (key: string, value: string) => Promise<void>;
@@ -101,6 +103,8 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   gallerySpeed: DEFAULT_GALLERY_SPEED,
   savingGallerySpeed: false,
   saveGallerySpeed: async () => {},
+  marqueeItems: null,
+  saveMarqueeItems: async () => {},
   copy: {},
   getCopy: (_key, fallback) => fallback,
   saveCopy: async () => {},
@@ -249,6 +253,14 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const parsedStats = useMemo(() => parseStats(rawSettings.stats), [rawSettings.stats]);
   const parsedPackages = useMemo(() => parsePackages(rawSettings.packages), [rawSettings.packages]);
   const parsedReels = useMemo(() => parseReels(rawSettings.reels), [rawSettings.reels]);
+  const marqueeItems = useMemo<string[] | null>(() => {
+    const raw = rawSettings.marquee;
+    if (!raw || typeof raw !== "object") return null;
+    const arr = (raw as { items?: unknown }).items;
+    if (!Array.isArray(arr)) return null;
+    const cleaned = arr.map((v) => String(v).trim()).filter(Boolean);
+    return cleaned.length > 0 ? cleaned : null;
+  }, [rawSettings.marquee]);
   const copy = useMemo<Record<string, string>>(() => {
     const raw = rawSettings.copy;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -322,6 +334,12 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const saveMarqueeItems = useCallback(async (items: string[]) => {
+    const cleaned = items.map((s) => s.trim()).filter(Boolean);
+    setRawSettings((prev) => ({ ...prev, marquee: { items: cleaned } }));
+    await saveSiteSetting("marquee", { items: cleaned }, "main");
+  }, []);
+
   const value = useMemo<SiteSettingsContextValue>(
     () => ({
       stats: parsedStats ?? DEFAULT_STATS,
@@ -336,6 +354,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       gallerySpeed,
       savingGallerySpeed,
       saveGallerySpeed,
+      marqueeItems,
+      saveMarqueeItems,
       copy,
       getCopy,
       saveCopy,
@@ -352,6 +372,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       gallerySpeed,
       savingGallerySpeed,
       saveGallerySpeed,
+      marqueeItems,
+      saveMarqueeItems,
       copy,
       getCopy,
       saveCopy,

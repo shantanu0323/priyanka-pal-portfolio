@@ -198,7 +198,39 @@
   }
 }
 
+.editBtnPulse {
+  background: var(--c-accent, @pear);
+  color: var(--c-on-accent, @text-on-pear);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--c-accent, @pear) 26%, transparent);
+  transition:
+    box-shadow 0.3s @ease-out,
+    background 0.2s @ease-out;
+}
+
+.editGuideBanner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: @space-5;
+  padding: 9px 14px;
+  border-radius: @radius-pill;
+  background: color-mix(in srgb, var(--c-accent, @pear) 12%, var(--c-cream));
+  border: 1px solid color-mix(in srgb, var(--c-accent, @pear) 40%, transparent);
+  color: var(--c-ink);
+  font-size: 13px;
+
+  svg {
+    color: var(--c-accent, @pear);
+    flex-shrink: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+}
+
 .cardEditable {
+  cursor: pointer;
   outline: 2px dashed fade(@pear, 45%);
   outline-offset: -3px;
 }

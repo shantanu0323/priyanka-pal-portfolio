@@ -11,13 +11,18 @@
   flex-direction: column;
   align-items: center;
   gap: @space-5;
-  padding: @space-9 @space-5;
+  padding: @space-9 @space-5 @space-8;
   border-radius: @radius-xl;
   background:
     radial-gradient(
-      640px 300px at 50% 0%,
-      color-mix(in srgb, var(--c-highlight) 14%, transparent),
+      680px 320px at 50% 0%,
+      color-mix(in srgb, var(--c-highlight) 16%, transparent),
       transparent 70%
+    ),
+    radial-gradient(
+      520px 260px at 50% 100%,
+      color-mix(in srgb, var(--c-accent) 12%, transparent),
+      transparent 75%
     ),
     var(--c-ink);
   border: 1px solid var(--c-border);
@@ -26,7 +31,7 @@
   overflow: hidden;
 
   .from(@bp-md; {
-    padding: @space-10 @space-8;
+    padding: @space-10 @space-8 @space-8;
   });
 }
 
@@ -46,87 +51,226 @@
 
 .description {
   max-width: 560px;
-  color: color-mix(in srgb, var(--c-on-dark) 82%, transparent);
+  color: color-mix(in srgb, var(--c-on-dark) 80%, transparent);
   font-size: 18px;
 }
 
-.actions {
+.ornament {
+  width: min(320px, 76%);
+  display: flex;
+  align-items: center;
+  gap: @space-4;
+  margin-top: @space-1;
+}
+
+.ornamentLine {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--c-on-dark) 26%, transparent),
+    transparent
+  );
+}
+
+.ornamentStar {
+  color: var(--c-accent);
+  flex-shrink: 0;
+}
+
+.correspondence {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: @space-4;
-  margin-top: @space-4;
-  width: 100%;
+  max-width: 100%;
 }
 
-.email {
+.emailRow {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: @space-3 @space-4;
+  max-width: 100%;
+
+  &:hover .copyPill,
+  &:focus-within .copyPill {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+}
+
+.emailDisplay {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: @space-3;
-  max-width: 100%;
-  padding: 18px 28px;
-  border-radius: @radius-pill;
-  background: var(--c-accent);
-  color: var(--c-on-accent);
-  font-family: @font-body;
-  font-size: clamp(16px, 2.2vw, 20px);
-  font-weight: 600;
-  word-break: break-all;
-  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-accent) 72%, transparent);
+  font-family: @font-display;
+  font-style: italic;
+  font-size: clamp(20px, 3.2vw, 38px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--c-accent);
+  white-space: nowrap;
+  text-decoration: none;
   transition:
-    box-shadow @duration @ease-out,
-    background @duration @ease-out,
-    color @duration @ease-out;
+    color 0.25s @ease-out,
+    border-color 0.25s @ease-out;
   .focus-ring();
 
-  svg {
-    flex-shrink: 0;
-    width: 22px;
-    height: 22px;
+  &:hover {
+    color: var(--c-cream, #fffaf3);
+    border-bottom-color: var(--c-cream, #fffaf3);
+
+    .emailArrow {
+      background: var(--c-cream, #fffaf3);
+      border-color: var(--c-cream, #fffaf3);
+      color: var(--c-ink);
+      transform: translate(2px, -2px);
+    }
+  }
+}
+
+.emailArrow {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--c-accent);
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+  display: inline-grid;
+  place-items: center;
+  transition:
+    background 0.25s @ease-out,
+    border-color 0.25s @ease-out,
+    color 0.25s @ease-out,
+    transform 0.25s @ease-out;
+}
+
+.copyPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: @radius-pill;
+  border: 1px solid color-mix(in srgb, var(--c-on-dark) 22%, transparent);
+  background: color-mix(in srgb, var(--c-on-dark) 6%, transparent);
+  color: color-mix(in srgb, var(--c-on-dark) 84%, transparent);
+  font-family: @font-body;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    opacity 0.25s @ease-out,
+    transform 0.25s @ease-out,
+    background 0.2s @ease-out,
+    border-color 0.2s @ease-out,
+    color 0.2s @ease-out;
+  .focus-ring();
+
+  @media (min-width: @bp-md) {
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    margin-top: -17px;
+  }
+
+  @media (hover: hover) {
+    opacity: 0;
+    transform: translateX(-6px);
+    pointer-events: none;
   }
 
   &:hover {
     background: var(--c-cream);
+    border-color: var(--c-cream);
     color: var(--c-ink);
   }
 }
 
-.row {
+.copyPillDone {
+  opacity: 1 !important;
+  transform: translateX(0) !important;
+  pointer-events: auto !important;
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-on-accent);
+}
+
+.socialLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 18px;
+  border-radius: @radius-pill;
+  border: 1px solid color-mix(in srgb, var(--c-on-dark) 18%, transparent);
+  background: color-mix(in srgb, var(--c-on-dark) 5%, transparent);
+  color: var(--c-on-dark);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background 0.25s @ease-out,
+    border-color 0.25s @ease-out,
+    color 0.25s @ease-out;
+  .focus-ring();
+
+  svg:first-child {
+    width: 15px;
+    height: 15px;
+    color: var(--c-accent);
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background: var(--c-cream);
+    border-color: var(--c-cream);
+    color: var(--c-ink);
+
+    .socialHandle {
+      color: color-mix(in srgb, var(--c-ink) 62%, transparent);
+    }
+
+    .socialArrow {
+      transform: translate(2px, -2px);
+    }
+  }
+}
+
+.socialLabel {
+  font-weight: 600;
+}
+
+.socialHandle {
+  color: color-mix(in srgb, var(--c-on-dark) 58%, transparent);
+  transition: color 0.25s @ease-out;
+}
+
+.socialArrow {
+  opacity: 0.7;
+  transition: transform 0.25s @ease-out;
+}
+
+.colophon {
+  margin: @space-2 0 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: @space-3;
-}
-
-.copy {
-  display: inline-flex;
-  align-items: center;
-  gap: @space-2;
-  padding: 12px 20px;
-  border-radius: @radius-pill;
-  border: 1px solid color-mix(in srgb, var(--c-on-dark) 30%, transparent);
-  background: transparent;
-  color: var(--c-on-dark);
-  font-family: @font-body;
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  transition:
-    border-color @duration @ease-out,
-    background @duration @ease-out,
-    color @duration @ease-out;
-  .focus-ring();
-
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  &:hover {
-    border-color: var(--c-cream);
-    background: var(--c-cream);
-    color: var(--c-ink);
-  }
+  gap: @space-2 @space-3;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--c-on-dark) 50%, transparent);
 }
 
 .status {

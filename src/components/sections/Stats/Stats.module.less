@@ -117,9 +117,101 @@
 }
 
 .cardEditable {
-  cursor: pointer;
-  outline: 2px dashed fade(@pear, 45%);
+  outline: 1.5px dashed color-mix(in srgb, var(--c-accent, @pear) 55%, transparent);
   outline-offset: -3px;
+
+  &:hover {
+    transform: none;
+  }
+}
+
+.inlineBar {
+  display: inline-flex;
+  align-items: center;
+  gap: @space-2;
+  margin-bottom: @space-5;
+}
+
+.inlineValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.inlineNumber,
+.inlineSuffix {
+  border: 0;
+  border-bottom: 1.5px dashed color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent;
+  color: inherit;
+  font-family: @font-display;
+  font-size: clamp(34px, 5vw, 56px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  padding: 0 2px 2px;
+  min-width: 0;
+  outline: none;
+  transition: border-color 0.2s @ease-out;
+
+  &:focus {
+    border-bottom-style: solid;
+    border-bottom-color: var(--c-accent, @pear);
+  }
+
+  &::placeholder {
+    color: color-mix(in srgb, currentColor 32%, transparent);
+  }
+}
+
+.inlineNumber {
+  flex: 1 1 65%;
+  width: 65%;
+}
+
+.inlineSuffix {
+  flex: 0 1 35%;
+  width: 35%;
+}
+
+.inlineLabel {
+  width: 100%;
+  border: 0;
+  border-bottom: 1.5px dashed color-mix(in srgb, currentColor 24%, transparent);
+  background: transparent;
+  color: inherit;
+  font-family: @font-body;
+  font-size: 14px;
+  padding: 2px 2px 3px;
+  outline: none;
+  opacity: 0.85;
+  transition: border-color 0.2s @ease-out;
+
+  &:focus {
+    opacity: 1;
+    border-bottom-style: solid;
+    border-bottom-color: var(--c-accent, @pear);
+  }
+}
+
+.inlineNote {
+  margin-top: @space-5;
+  width: min(460px, 100%);
+  border: 0;
+  border-bottom: 1.5px dashed var(--c-border-strong);
+  background: transparent;
+  color: var(--c-ink-subtle);
+  font-family: @font-body;
+  font-size: 13px;
+  padding: 3px 2px;
+  outline: none;
+
+  &:focus {
+    color: var(--c-ink);
+    border-bottom-style: solid;
+    border-bottom-color: var(--c-accent, @pear);
+  }
 }
 
 .editorCard {

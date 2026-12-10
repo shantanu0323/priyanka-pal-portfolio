@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  GripVertical,
   Link2,
   Loader2,
   Pencil,
@@ -75,6 +76,44 @@ export default function Reels() {
   const [drafts, setDrafts] = useState<ReelDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: "before" | "after" } | null>(
+    null
+  );
+  const [optimisticReels, setOptimisticReels] = useState<ReelSettingsItem[] | null>(null);
+
+  const displayReels = optimisticReels ?? reels.items;
+
+  const handleReorderDrop = async (
+    sourceId: string,
+    targetId: string,
+    side: "before" | "after"
+  ) => {
+    if (sourceId === targetId) return;
+    const base = optimisticReels ?? reels.items;
+    const fromIdx = base.findIndex((r) => r.id === sourceId);
+    const toIdx = base.findIndex((r) => r.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    const next = [...base];
+    const [moved] = next.splice(fromIdx, 1);
+    const adjustedTarget = next.findIndex((r) => r.id === targetId);
+    if (adjustedTarget < 0) return;
+    const insertAt = side === "after" ? adjustedTarget + 1 : adjustedTarget;
+    next.splice(insertAt, 0, moved);
+
+    if (next.every((r, idx) => r.id === base[idx]?.id)) return;
+
+    setOptimisticReels(next);
+    try {
+      await trackSave("Reordering reels…", async () => {
+        await saveSiteSetting("reels", { items: next });
+        await refreshSettings();
+      });
+    } finally {
+      setOptimisticReels(null);
+    }
+  };
 
   const openEditor = () => {
     setDrafts(toDrafts(reels.items));
@@ -359,71 +398,146 @@ export default function Reels() {
       )}
 
       <ul className={styles.track}>
-        {reels.items.map((r, i) => (
-          <Reveal as="li" key={r.id} delay={i * 0.08} className={styles.item}>
-            <a
-              href={r.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.card}
-              onClick={
-                editMode
-                  ? (e) => {
-                      e.preventDefault();
-                      openEditor();
-                    }
-                  : undefined
-              }
+        {displayReels.map((r, i) => {
+          const isDraggingCard = draggedId === r.id;
+          const dropSide = dropTarget?.id === r.id ? dropTarget.side : null;
+          return (
+            <li
+              key={r.id}
+              className={cx(
+                styles.item,
+                editMode && !editing && styles.itemEditable,
+                isDraggingCard && styles.itemDragging,
+                dropSide === "before" && styles.itemDropBefore,
+                dropSide === "after" && styles.itemDropAfter
+              )}
+              draggable={editMode && !editing}
+              onDragStart={(e) => {
+                if (!editMode || editing) return;
+                setDraggedId(r.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", r.id);
+              }}
+              onDragEnd={() => {
+                setDraggedId(null);
+                setDropTarget(null);
+              }}
+              onDragOver={(e) => {
+                if (!editMode || editing || !draggedId) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (draggedId === r.id) {
+                  if (dropTarget) setDropTarget(null);
+                  return;
+                }
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side: "before" | "after" =
+                  e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+                if (dropTarget?.id !== r.id || dropTarget.side !== side) {
+                  setDropTarget({ id: r.id, side });
+                }
+              }}
+              onDragLeave={(e) => {
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                if (dropTarget?.id === r.id) setDropTarget(null);
+              }}
+              onDrop={(e) => {
+                if (!editMode || editing) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const activeDragId = draggedId || e.dataTransfer.getData("text/plain") || null;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side: "before" | "after" =
+                  e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+                setDraggedId(null);
+                setDropTarget(null);
+                if (activeDragId && activeDragId !== r.id) {
+                  handleReorderDrop(activeDragId, r.id, side);
+                }
+              }}
             >
-              <div className={styles.thumb}>
-                <EditableImage
-                  slot={`reel.${r.id}`}
-                  defaultSrc={r.defaultPhotoSrc || photos.petra.src}
-                  defaultAlt={r.defaultPhotoAlt || r.title}
-                  label={`Reels · ${r.title}`}
-                  aspectRatio="4 / 5"
-                  loading="lazy"
-                  compact
-                  controlsPosition="bottom-right"
-                />
-                <div className={styles.thumbTop}>
-                  {r.brand && <span className={styles.brandPill}>{r.brand}</span>}
-                  <span className={styles.arrow} aria-hidden>
-                    <ArrowUpRight size={15} />
-                  </span>
-                </div>
-                {r.kind === "reel" && (
-                  <span className={styles.reelBadge} aria-hidden>
-                    <Play size={11} fill="currentColor" />
-                    <span>Reel</span>
-                  </span>
-                )}
-              </div>
+              <Reveal delay={i * 0.08} className={styles.revealFill}>
+                <a
+                  href={r.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  draggable={false}
+                  className={styles.card}
+                  onClick={
+                    editMode
+                      ? (e) => {
+                          e.preventDefault();
+                          openEditor();
+                        }
+                      : undefined
+                  }
+                >
+                  <div className={styles.thumb}>
+                    <EditableImage
+                      slot={`reel.${r.id}`}
+                      defaultSrc={r.defaultPhotoSrc || photos.petra.src}
+                      defaultAlt={r.defaultPhotoAlt || r.title}
+                      label={`Reels · ${r.title}`}
+                      aspectRatio="4 / 5"
+                      loading="lazy"
+                      compact
+                      controlsPosition="bottom-right"
+                    />
+                    <div className={styles.thumbTop}>
+                      <div className={styles.thumbTopLeft}>
+                        {editMode && !editing && (
+                          <span
+                            className={styles.dragPill}
+                            title="Drag to reorder"
+                            aria-hidden="true"
+                            data-admin-ui="true"
+                          >
+                            <GripVertical size={12} />
+                            <span>{i + 1}</span>
+                          </span>
+                        )}
+                        {r.brand && <span className={styles.brandPill}>{r.brand}</span>}
+                      </div>
+                      <span className={styles.arrow} aria-hidden>
+                        <ArrowUpRight size={15} />
+                      </span>
+                    </div>
+                    {r.kind === "reel" && (
+                      <span className={styles.reelBadge} aria-hidden>
+                        <Play size={11} fill="currentColor" />
+                        <span>Reel</span>
+                      </span>
+                    )}
+                  </div>
 
-              <div className={styles.cardBody}>
-                {r.meta && <span className={styles.metaLine}>{r.meta}</span>}
-                <h3>{r.title}</h3>
-                <p className={styles.caption}>{r.caption}</p>
-              </div>
+                  <div className={styles.cardBody}>
+                    {r.meta && <span className={styles.metaLine}>{r.meta}</span>}
+                    <h3>{r.title}</h3>
+                    <p className={styles.caption}>{r.caption}</p>
+                  </div>
 
-              <div className={styles.cardFooter}>
-                {editMode ? (
-                  <>
-                    <Link2 size={14} />
-                    <span>Edit reel &amp; link</span>
-                    <Pencil size={13} className={styles.footerArrow} aria-hidden />
-                  </>
-                ) : (
-                  <>
-                    <Instagram />
-                    <span>{r.kind === "reel" ? "Watch on Instagram" : "View on Instagram"}</span>
-                    <ArrowUpRight size={13} className={styles.footerArrow} aria-hidden />
-                  </>
-                )}
-              </div>
-            </a>
-          </Reveal>
-        ))}
+                  <div className={styles.cardFooter}>
+                    {editMode ? (
+                      <>
+                        <Link2 size={14} />
+                        <span>Edit reel &amp; link</span>
+                        <Pencil size={13} className={styles.footerArrow} aria-hidden />
+                      </>
+                    ) : (
+                      <>
+                        <Instagram />
+                        <span>
+                          {r.kind === "reel" ? "Watch on Instagram" : "View on Instagram"}
+                        </span>
+                        <ArrowUpRight size={13} className={styles.footerArrow} aria-hidden />
+                      </>
+                    )}
+                  </div>
+                </a>
+              </Reveal>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

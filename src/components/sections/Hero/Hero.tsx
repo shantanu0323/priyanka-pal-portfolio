@@ -155,7 +155,9 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1, ease }}
         >
-          <strong>{badgePrimaryValue}</strong>
+          <strong>
+            <EditableText copyKey="hero.badge.value" fallback={badgePrimaryValue} />
+          </strong>
           <span>
             <EditableText copyKey="hero.badge.label" fallback={hero.badge.label} />
           </span>
@@ -166,7 +168,9 @@ export default function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1.15, ease }}
         >
-          <strong>{badgeSecondaryValue}</strong>
+          <strong>
+            <EditableText copyKey="hero.badgeSecondary.value" fallback={badgeSecondaryValue} />
+          </strong>
           <span>
             <EditableText
               copyKey="hero.badgeSecondary.label"
