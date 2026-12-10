@@ -32,7 +32,7 @@ export default function Contact() {
       await navigator.clipboard.writeText(email);
       setCopied(true);
     } catch {
-      window.location.href = mailto(contact.emailSubject);
+      window.location.href = mailto(contact.emailSubject, contact.emailBody);
     }
   };
 
@@ -66,7 +66,10 @@ export default function Contact() {
         <Reveal delay={0.15} className={styles.correspondence}>
           <div className={styles.emailRow}>
             <Magnetic strength={0.2}>
-              <a href={mailto(contact.emailSubject)} className={styles.emailDisplay}>
+              <a
+                href={mailto(contact.emailSubject, contact.emailBody)}
+                className={styles.emailDisplay}
+              >
                 <span>{email}</span>
                 <span className={styles.emailArrow} aria-hidden>
                   <ArrowUpRight size={20} />
